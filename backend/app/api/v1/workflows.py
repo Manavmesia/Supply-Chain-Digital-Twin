@@ -266,7 +266,7 @@ async def _run_workflow_inner(workflow_id: str, correlation_id: str, request: Or
 # ---------------------------------------------------------------------------
 
 class WorkflowConfigPayload(BaseModel):
-    delay_seconds: float = Field(ge=0.0, le=10.0, description="Delay in seconds between agent calls")
+    delay_seconds: float = Field(ge=0.0, le=10.0, allow_inf_nan=False, description="Delay in seconds between agent calls")
 
 
 @router.get("/config", summary="Get execution pacing and visual delay configuration")
@@ -659,6 +659,11 @@ async def approve_workflow(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Workflow '{workflow_id}' not found",
         )
+    if state.get("workflow_status") in ("failed", "completed"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot approve workflow '{workflow_id}' in terminal status '{state.get('workflow_status')}'",
+        )
 
     from datetime import datetime, timezone
 
@@ -738,6 +743,11 @@ async def reject_workflow(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Workflow '{workflow_id}' not found",
         )
+    if state.get("workflow_status") in ("failed", "completed"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot reject workflow '{workflow_id}' in terminal status '{state.get('workflow_status')}'",
+        )
 
     from datetime import datetime, timezone
 
@@ -775,19 +785,8 @@ async def reject_workflow(
 
     order_id = (state.get("order") or {}).get("order_id")
     if order_id:
-        persistence.update_order_status(order_id, "delivered")
-        shp = persistence.get_shipment_by_order(order_id)
-        if shp:
-            persistence.update_shipment_status(
-                shipment_id=shp["shipment_id"],
-                status="delivered",
-                current_location="Destination Fulfilled",
-            )
-
-    _save_workflow_state(workflow_id, state)
-
-    order_id = (state.get("order") or {}).get("order_id")
-    if order_id:
+        if isinstance(state.get("order"), dict):
+            state["order"]["status"] = "cancelled"
         persistence.update_order_status(order_id, "cancelled")
         shp = persistence.get_shipment_by_order(order_id)
         if shp:
@@ -796,6 +795,8 @@ async def reject_workflow(
                 status="cancelled",
                 current_location="Held / Cancelled at Dispatch Origin",
             )
+
+    _save_workflow_state(workflow_id, state)
 
     return {
         "workflow_id": workflow_id,

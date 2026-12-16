@@ -43,6 +43,8 @@ export const ShipmentsPage: React.FC = () => {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showStatusModal, setShowStatusModal] = useState<Shipment | null>(null);
+  const [submittingCreate, setSubmittingCreate] = useState(false);
+  const [submittingStatus, setSubmittingStatus] = useState(false);
 
   // Form states
   const [newOrigin, setNewOrigin] = useState('Newark Distribution Center');
@@ -51,7 +53,7 @@ export const ShipmentsPage: React.FC = () => {
   const [newMode, setNewMode] = useState<'road' | 'air' | 'ocean' | 'rail'>('road');
 
   // Status modal form
-  const [updateStatusVal, setUpdateStatusVal] = useState<'pending' | 'in_transit' | 'delivered' | 'delayed'>('in_transit');
+  const [updateStatusVal, setUpdateStatusVal] = useState<Shipment['status']>('in_transit');
   const [updateLocationVal, setUpdateLocationVal] = useState('');
   const [updateReasonVal, setUpdateReasonVal] = useState('');
 
@@ -82,22 +84,36 @@ export const ShipmentsPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    let ignore = false;
     isMountedRef.current = true;
-    loadData();
+    Promise.all([
+      shipmentsApi.list({ limit: 100 }),
+      shipmentsApi.getStats(),
+    ]).then(([listRes, statsRes]) => {
+      if (!ignore && isMountedRef.current) {
+        setShipments(listRes.items || []);
+        setStats(statsRes);
+        setLoading(false);
+      }
+    }).catch((err) => {
+      console.error('Failed to load shipments:', err);
+      if (!ignore && isMountedRef.current) setLoading(false);
+    });
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadData(true);
+        void loadData(true);
       }
     }, 3500);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        loadData(true);
+        void loadData(true);
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
+      ignore = true;
       isMountedRef.current = false;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -115,8 +131,9 @@ export const ShipmentsPage: React.FC = () => {
       });
       setActionMessage(`Shipment ${shipment.carrier_tracking_id} successfully rerouted to Express Air Cargo!`);
       await loadData(true);
-    } catch (err: any) {
-      setActionMessage(`Reroute failed: ${err.message || 'Unknown error'}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setActionMessage(`Reroute failed: ${msg}`);
     } finally {
       setReroutingId(null);
     }
@@ -124,35 +141,51 @@ export const ShipmentsPage: React.FC = () => {
 
   const handleCreateShipment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingCreate) return;
+    const originTrim = newOrigin.trim();
+    const destTrim = newDestination.trim();
+    const carrierTrim = newCarrier.trim();
+    if (!originTrim || !destTrim || !carrierTrim) {
+      setActionMessage('Origin, destination, and carrier must not be empty.');
+      return;
+    }
+    setSubmittingCreate(true);
     try {
       await shipmentsApi.create({
-        origin: newOrigin,
-        destination: newDestination,
-        carrier: newCarrier,
+        origin: originTrim,
+        destination: destTrim,
+        carrier: carrierTrim,
         freight_mode: newMode,
       });
       setShowCreateModal(false);
       setActionMessage('New freight dispatch created successfully!');
       await loadData(true);
-    } catch (err: any) {
-      setActionMessage(`Creation failed: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setActionMessage(`Creation failed: ${msg}`);
+    } finally {
+      setSubmittingCreate(false);
     }
   };
 
   const handleUpdateStatusSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!showStatusModal) return;
+    if (!showStatusModal || submittingStatus) return;
+    setSubmittingStatus(true);
     try {
       await shipmentsApi.updateStatus(showStatusModal.shipment_id, {
         status: updateStatusVal,
-        current_location: updateLocationVal || undefined,
-        delay_reason: updateReasonVal || undefined,
+        current_location: updateLocationVal.trim() || undefined,
+        delay_reason: updateReasonVal.trim() || undefined,
       });
       setShowStatusModal(null);
       setActionMessage(`Shipment ${showStatusModal.carrier_tracking_id} waypoint updated.`);
       await loadData(true);
-    } catch (err: any) {
-      setActionMessage(`Update failed: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setActionMessage(`Update failed: ${msg}`);
+    } finally {
+      setSubmittingStatus(false);
     }
   };
 
@@ -333,7 +366,7 @@ export const ShipmentsPage: React.FC = () => {
                   <button
                     onClick={() => {
                       setShowStatusModal(shipment);
-                      setUpdateStatusVal(shipment.status as any);
+                      setUpdateStatusVal(shipment.status);
                       setUpdateLocationVal(shipment.current_location || '');
                       setUpdateReasonVal(shipment.delay_reason || '');
                     }}
@@ -454,7 +487,7 @@ export const ShipmentsPage: React.FC = () => {
                   <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Freight Mode</label>
                   <select
                     value={newMode}
-                    onChange={(e) => setNewMode(e.target.value as any)}
+                    onChange={(e) => setNewMode(e.target.value as 'road' | 'air' | 'ocean' | 'rail')}
                     style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
                   >
                     <option value="road">Road</option>
@@ -475,9 +508,10 @@ export const ShipmentsPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
+                  disabled={submittingCreate}
                   className="btn-primary"
                 >
-                  Dispatch
+                  {submittingCreate ? 'Dispatching...' : 'Dispatch'}
                 </button>
               </div>
             </form>
@@ -506,7 +540,7 @@ export const ShipmentsPage: React.FC = () => {
                 <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Status</label>
                 <select
                   value={updateStatusVal}
-                  onChange={(e) => setUpdateStatusVal(e.target.value as any)}
+                  onChange={(e) => setUpdateStatusVal(e.target.value as 'in_transit' | 'delivered' | 'delayed' | 'pending')}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
                 >
                   <option value="in_transit">In Transit</option>
@@ -549,9 +583,10 @@ export const ShipmentsPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
+                  disabled={submittingStatus}
                   className="btn-primary"
                 >
-                  Save Waypoint
+                  {submittingStatus ? 'Saving...' : 'Save Waypoint'}
                 </button>
               </div>
             </form>

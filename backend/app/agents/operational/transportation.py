@@ -190,7 +190,7 @@ class TransportationAgent(BaseAgent):
             selected_carrier = max(carriers, key=lambda c: c.reliability_score)
 
         # ── 5. Calculate ETA ──────────────────────────────────────────────────
-        transit_days = selected_route.transit_days if selected_route else 5
+        transit_days = max(1, int(selected_route.transit_days if selected_route else 5))
         eta = datetime.now(tz=timezone.utc) + timedelta(days=transit_days)
 
         # ── 6. Generate tracking ID ───────────────────────────────────────────

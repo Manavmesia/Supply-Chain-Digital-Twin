@@ -282,15 +282,31 @@ def _safe_uuid(val: str) -> uuid.UUID:
 
 
 class CommercialOrderItemInput(BaseModel):
-    product_id: str
+    product_id: str = Field(min_length=1, max_length=100)
     quantity: int = Field(gt=0, le=100_000)
+
+    @field_validator("product_id")
+    @classmethod
+    def strip_product_id(cls, val: str) -> str:
+        cleaned = val.strip()
+        if not cleaned:
+            raise ValueError("product_id must not be empty or whitespace")
+        return cleaned
 
 
 class CreateCommercialOrderPayload(BaseModel):
-    customer_id: str
+    customer_id: str = Field(min_length=1, max_length=100)
     items: list[CommercialOrderItemInput] = Field(min_length=1, max_length=50)
     priority: Literal["low", "standard", "high", "critical"] = "standard"
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=500)
+
+    @field_validator("customer_id")
+    @classmethod
+    def strip_customer_id(cls, val: str) -> str:
+        cleaned = val.strip()
+        if not cleaned:
+            raise ValueError("customer_id must not be empty or whitespace")
+        return cleaned
 
     @field_validator("items")
     @classmethod
@@ -456,6 +472,14 @@ async def update_order_status_endpoint(
     current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
 ) -> dict[str, Any]:
     """Manually or programmatically transition commercial order status."""
+    existing = persistence.get_order(order_id)
+    if existing is not None:
+        cur_status = existing.get("status")
+        if cur_status == "cancelled" and payload.status != "cancelled":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Cannot transition cancelled order '{order_id}' to '{payload.status}'",
+            )
     success = persistence.update_order_status(order_id, payload.status)
     if not success:
         raise HTTPException(status_code=404, detail=f"Order '{order_id}' not found")

@@ -106,22 +106,32 @@ export const ControlTowerPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    let ignore = false;
     isMountedRef.current = true;
-    loadEvents();
+    eventsApi.list({ limit: 100 }).then((res) => {
+      if (!ignore && isMountedRef.current) {
+        setEvents(res.items || []);
+        setLoading(false);
+      }
+    }).catch((err) => {
+      console.error('Failed to load events:', err);
+      if (!ignore && isMountedRef.current) setLoading(false);
+    });
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadEvents(true);
+        void loadEvents(true);
       }
     }, 3500);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        loadEvents(true);
+        void loadEvents(true);
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
+      ignore = true;
       isMountedRef.current = false;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -135,8 +145,9 @@ export const ControlTowerPage: React.FC = () => {
       const res = await inventoryApi.runAutonomousScan();
       setActionNotice(res.message);
       await loadEvents(true);
-    } catch (err: any) {
-      setActionNotice(`Scan failed: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setActionNotice(`Scan failed: ${msg}`);
     } finally {
       setIsScanning(false);
     }
@@ -156,11 +167,12 @@ export const ControlTowerPage: React.FC = () => {
         },
       });
       setShowDeclareModal(false);
-      const rem = res.remediation?.remediation_summary || 'Autonomous multi-agent remediation executed.';
+      const rem = res.remediation_summary || res.message || 'Autonomous multi-agent remediation executed.';
       setActionNotice(`Incident logged! ${rem}`);
       await loadEvents(true);
-    } catch (err: any) {
-      setActionNotice(`Incident declaration failed: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setActionNotice(`Incident declaration failed: ${msg}`);
     } finally {
       setSubmitting(false);
     }

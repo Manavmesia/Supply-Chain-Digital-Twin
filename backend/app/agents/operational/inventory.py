@@ -48,7 +48,16 @@ class InventoryAgent(BaseAgent):
 
         for item in items:
             product_id = safe_uuid(str(item["product_id"]))
-            needed_qty = int(item["quantity"])
+            needed_qty = int(item.get("quantity") or 0)
+            if needed_qty <= 0:
+                all_reserved = False
+                out_of_stock_products.append(str(product_id))
+                availability[str(product_id)] = {
+                    "status": "out_of_stock",
+                    "needed": needed_qty,
+                    "available": 0,
+                }
+                continue
 
             # Find all warehouses with sufficient stock (available - reserved >= needed)
             result = await session.execute(

@@ -1,57 +1,42 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { authApi } from '../services/api';
+import { AuthContext, type AuthUser } from './useAuth';
 
-export interface AuthUser {
-  username: string;
-  role: string;
+function readInitialAuthUser(): AuthUser | null {
+  try {
+    const token = localStorage.getItem('access_token');
+    const savedUser = localStorage.getItem('user_info');
+    if (token && savedUser) {
+      return JSON.parse(savedUser) as AuthUser;
+    }
+    if (token) {
+      const parts = token.split('.');
+      if (parts.length === 3) {
+        const payload = JSON.parse(atob(parts[1])) as { sub?: string; role?: string };
+        const parsedUser: AuthUser = {
+          username: payload.sub || 'user',
+          role: payload.role || 'operator',
+        };
+        localStorage.setItem('user_info', JSON.stringify(parsedUser));
+        return parsedUser;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to restore auth session:', e);
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('user_info');
+  }
+  return null;
 }
-
-interface AuthContextType {
-  user: AuthUser | null;
-  isAuthenticated: boolean;
-  loading: boolean;
-  login: (username: string, password: string) => Promise<boolean>;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextType>({
-  user: null,
-  isAuthenticated: false,
-  loading: true,
-  login: async () => false,
-  logout: () => {},
-});
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(() => readInitialAuthUser());
+  const loading = false;
 
   useEffect(() => {
-    try {
-      const token = localStorage.getItem('access_token');
-      const savedUser = localStorage.getItem('user_info');
-      if (token && savedUser) {
-        setUser(JSON.parse(savedUser));
-      } else if (token) {
-        // Try decoding JWT payload
-        const parts = token.split('.');
-        if (parts.length === 3) {
-          const payload = JSON.parse(atob(parts[1]));
-          const parsedUser = {
-            username: payload.sub || 'user',
-            role: payload.role || 'operator',
-          };
-          setUser(parsedUser);
-          localStorage.setItem('user_info', JSON.stringify(parsedUser));
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to restore auth session:', e);
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('user_info');
-    } finally {
-      setLoading(false);
-    }
+    const handleUnauthorized = () => setUser(null);
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
   }, []);
 
   const login = async (username: string, password: string): Promise<boolean> => {
@@ -62,7 +47,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const parts = data.access_token.split('.');
           if (parts.length === 3) {
-            const payload = JSON.parse(atob(parts[1]));
+            const payload = JSON.parse(atob(parts[1])) as { role?: string };
             if (payload.role) role = payload.role;
           }
         } catch {
@@ -100,5 +85,3 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = () => useContext(AuthContext);

@@ -20,7 +20,7 @@ from typing import Any, Literal
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -36,25 +36,41 @@ router = APIRouter(prefix="/shipments", tags=["shipments"])
 
 
 class CreateShipmentRequest(BaseModel):
-    order_id: str | None = None
-    warehouse_id: str | None = None
-    carrier: str = Field(default="Global Intermodal Logistics")
+    order_id: str | None = Field(default=None, max_length=100)
+    warehouse_id: str | None = Field(default=None, max_length=100)
+    carrier: str = Field(default="Global Intermodal Logistics", min_length=1, max_length=200)
     freight_mode: Literal["road", "air", "ocean", "rail"] = "road"
-    origin: str = Field(default="Newark Distribution Center")
-    destination: str = Field(default="Frankfurt Logistics Centre")
-    eta: str | None = None
+    origin: str = Field(default="Newark Distribution Center", min_length=1, max_length=200)
+    destination: str = Field(default="Frankfurt Logistics Centre", min_length=1, max_length=200)
+    eta: str | None = Field(default=None, max_length=100)
+
+    @field_validator("carrier", "origin", "destination")
+    @classmethod
+    def strip_non_empty_text(cls, val: str) -> str:
+        cleaned = val.strip()
+        if not cleaned:
+            raise ValueError("Field must not be empty or whitespace")
+        return cleaned
 
 
 class UpdateShipmentStatusRequest(BaseModel):
     status: Literal["pending", "assigned", "dispatched", "in_transit", "delivered", "delayed", "failed"]
-    current_location: str | None = None
-    delay_reason: str | None = None
+    current_location: str | None = Field(default=None, max_length=200)
+    delay_reason: str | None = Field(default=None, max_length=500)
 
 
 class RerouteShipmentRequest(BaseModel):
     new_freight_mode: Literal["road", "air", "ocean", "rail"] = "air"
-    new_carrier: str | None = "Express Air Cargo Global"
-    reason: str = "Autonomous disruption bypass & expedited delivery"
+    new_carrier: str | None = Field(default="Express Air Cargo Global", max_length=200)
+    reason: str = Field(default="Autonomous disruption bypass & expedited delivery", min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def strip_reason(cls, val: str) -> str:
+        cleaned = val.strip()
+        if not cleaned:
+            raise ValueError("Reroute reason must not be empty or whitespace")
+        return cleaned
 
 
 @router.get("", summary="List all shipments with filters")
@@ -241,6 +257,14 @@ async def update_status(
     current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
 ) -> dict[str, Any]:
     """Update shipment waypoint or trigger autonomous delay remediation."""
+    existing = persistence.get_shipment(shipment_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Shipment '{shipment_id}' not found")
+    if existing.get("status") == "cancelled" and payload.status != "cancelled":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot transition shipment '{shipment_id}' from terminal status 'cancelled' to '{payload.status}'",
+        )
     updated = persistence.update_shipment_status(
         shipment_id=shipment_id,
         status=payload.status,
@@ -278,6 +302,14 @@ async def reroute_freight(
     current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
 ) -> dict[str, Any]:
     """Reroute freight mode (e.g., from delayed ocean/road to expedited air cargo)."""
+    existing = persistence.get_shipment(shipment_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Shipment '{shipment_id}' not found")
+    if existing.get("status") in ("delivered", "cancelled", "failed"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot reroute shipment '{shipment_id}' in terminal status '{existing.get('status')}'",
+        )
     rerouted = persistence.reroute_shipment(
         shipment_id=shipment_id,
         new_mode=payload.new_freight_mode,

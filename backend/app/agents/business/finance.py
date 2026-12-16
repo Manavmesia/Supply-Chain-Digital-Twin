@@ -32,14 +32,14 @@ class FinanceAgent(BaseAgent):
         shipment_state: dict = state.get("shipment") or {}
 
         order_id_str = order.get("order_id")
-        total_revenue = Decimal(str(order.get("total_amount", "0.00")))
+        total_revenue = Decimal(str(order.get("total_amount") or "0.00"))
 
         # ── 1. Calculate operational costs ────────────────────────────────────
         procurement_cost = Decimal("0.00")
         pos = supplier_state.get("purchase_orders") or []
         for po in pos:
-            unit_cost = Decimal(str(po.get("unit_cost", "0.00")))
-            qty = Decimal(str(po.get("quantity", 0)))
+            unit_cost = Decimal(str(po.get("unit_cost") or "0.00"))
+            qty = Decimal(str(po.get("quantity") or 0))
             procurement_cost += (unit_cost * qty).quantize(Decimal("0.01"))
 
         # Estimated shipping & handling cost
@@ -48,7 +48,7 @@ class FinanceAgent(BaseAgent):
             shipping_cost = Decimal("650.00")
 
         # Warehouse handling overhead per item
-        item_count = sum(int(i.get("quantity", 1)) for i in (order.get("items") or []))
+        item_count = sum(max(0, int(i.get("quantity") or 1)) for i in (order.get("items") or []))
         warehouse_cost = (Decimal(str(item_count)) * Decimal("5.00")).quantize(Decimal("0.01"))
 
         # Default COGS fallback if no purchase orders (in-stock items)

@@ -10,7 +10,7 @@ interface BusinessDataViewProps {
 }
 
 /** Humanizes camelCase or snake_case keys into Title Case enterprise labels */
-export function humanizeKey(key: string): string {
+function humanizeKey(key: string): string {
   if (!key) return '';
 
   const acronyms: Record<string, string> = {

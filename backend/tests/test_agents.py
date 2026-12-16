@@ -683,9 +683,10 @@ class TestCEOAgent:
         agent = CEOAgent(session=session)
         result = await agent.run(state)
 
-        assert result["executive_decision"]["approved"] is True
+        assert result["executive_decision"]["approved"] is False
         assert result["requires_human_approval"] is True
         assert result["executive_decision"]["approval_tier"] == "human_required"
+        assert result["workflow_status"] == "escalated"
 
     @pytest.mark.asyncio
     async def test_denies_high_risk_workflow(self):

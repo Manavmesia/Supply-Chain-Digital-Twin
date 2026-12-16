@@ -66,15 +66,16 @@ class QualityAssuranceAgent(BaseAgent):
         manufacturing_orders = manufacturing_state.get("orders") or []
 
         if not manufacturing_orders:
-            # No manufacturing run — inspect from order items directly
+            # No manufacturing run — inspect from order items directly using deterministic order/product IDs
             items = order.get("items") or []
             if items:
                 item = items[0]
+                det_seed = f"qa-lot:{order.get('order_id') or 'default'}:{item['product_id']}"
                 manufacturing_orders = [{
-                    "mo_id": str(uuid.uuid4()),
+                    "mo_id": str(safe_uuid(det_seed)),
                     "product_id": str(item["product_id"]),
                     "planned_qty": int(item.get("quantity", 10)),
-                    "warehouse_id": str(uuid.uuid4()),
+                    "warehouse_id": str(safe_uuid(str(order.get("warehouse_id") or "default-wh"))),
                 }]
 
         if not manufacturing_orders:
@@ -98,7 +99,10 @@ class QualityAssuranceAgent(BaseAgent):
 
             # ── 2. Calculate sample size and defect rate ──────────────────────
             sample_size = max(_DEFAULT_SAMPLE_SIZE, int(planned_qty * _SAMPLE_SIZE_RATIO))
-            defect_rate = _deterministic_defect_rate(product_id_str, mo_id_str)
+            if order.get("_simulation_hint") == "quality_crisis":
+                defect_rate = 5.5
+            else:
+                defect_rate = _deterministic_defect_rate(product_id_str, mo_id_str)
             defect_count = int(round((defect_rate / 100.0) * sample_size))
 
             from pydantic import BaseModel

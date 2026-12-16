@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal
 
 import structlog
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.api.v1.auth import require_authenticated_role
 from app.core import persistence
@@ -63,12 +63,28 @@ class SimulationItemRequest(BaseModel):
     product_id: str = Field(min_length=1, max_length=100)
     quantity: int = Field(default=1, gt=0, le=1_000_000)
 
+    @field_validator("product_id")
+    @classmethod
+    def strip_product_id(cls, val: str) -> str:
+        cleaned = val.strip()
+        if not cleaned:
+            raise ValueError("product_id must not be empty or whitespace")
+        return cleaned
+
 
 class SimulationScenario(BaseModel):
     scenario_type: ScenarioType
     customer_id: str = Field(min_length=1, max_length=100)
     items: list[SimulationItemRequest] = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=500)
+
+    @field_validator("customer_id")
+    @classmethod
+    def strip_customer_id(cls, val: str) -> str:
+        cleaned = val.strip()
+        if not cleaned:
+            raise ValueError("customer_id must not be empty or whitespace")
+        return cleaned
 
 
 class SimulationAccepted(BaseModel):
@@ -131,6 +147,12 @@ def _build_initial_state(
     if scenario.scenario_type == "bulk_order":
         # Mark as enterprise tier order forcing critical priority
         state["order"]["_simulation_hint"] = "enterprise_bulk"
+
+    if scenario.scenario_type == "quality_crisis":
+        state["order"]["_simulation_hint"] = "quality_crisis"
+
+    if scenario.scenario_type == "supplier_outage":
+        state["order"]["_simulation_hint"] = "supplier_outage"
 
     return state
 
@@ -425,10 +447,10 @@ async def get_simulation(simulation_id: str) -> dict[str, Any]:
 
 class MonteCarloRequest(BaseModel):
     num_trials: int = Field(500, ge=100, le=2000, description="Number of stochastic simulation trials")
-    base_order_value: float = Field(15000.0, ge=100.0, description="Baseline order financial value")
-    supplier_disruption_prob: float = Field(0.08, ge=0.0, le=1.0, description="Probability of supplier outage")
-    carrier_delay_prob: float = Field(0.10, ge=0.0, le=1.0, description="Probability of carrier transit delay")
-    margin_pct: float = Field(22.0, ge=-50.0, le=100.0, description="Target gross margin percentage")
+    base_order_value: float = Field(15000.0, ge=100.0, le=1_000_000_000.0, allow_inf_nan=False, description="Baseline order financial value")
+    supplier_disruption_prob: float = Field(0.08, ge=0.0, le=1.0, allow_inf_nan=False, description="Probability of supplier outage")
+    carrier_delay_prob: float = Field(0.10, ge=0.0, le=1.0, allow_inf_nan=False, description="Probability of carrier transit delay")
+    margin_pct: float = Field(22.0, ge=-50.0, le=100.0, allow_inf_nan=False, description="Target gross margin percentage")
 
 
 @router.post(

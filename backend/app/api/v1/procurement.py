@@ -20,7 +20,7 @@ from typing import Any, Literal
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.api.v1.auth import require_authenticated_role
 from app.core import persistence
@@ -32,16 +32,24 @@ router = APIRouter(prefix="/procurement", tags=["procurement"])
 
 
 class CreatePurchaseOrderRequest(BaseModel):
-    supplier_id: str
-    supplier_name: str | None = None
-    product_id: str
-    product_name: str | None = None
-    sku: str | None = None
-    warehouse_id: str
-    warehouse_name: str | None = None
+    supplier_id: str = Field(min_length=1, max_length=100)
+    supplier_name: str | None = Field(default=None, max_length=200)
+    product_id: str = Field(min_length=1, max_length=100)
+    product_name: str | None = Field(default=None, max_length=200)
+    sku: str | None = Field(default=None, max_length=64)
+    warehouse_id: str = Field(min_length=1, max_length=100)
+    warehouse_name: str | None = Field(default=None, max_length=200)
     quantity: int = Field(gt=0, le=100_000)
-    unit_cost: float = Field(gt=0)
-    lead_time_days: int = Field(default=5, ge=1)
+    unit_cost: float = Field(gt=0, le=10_000_000, allow_inf_nan=False)
+    lead_time_days: int = Field(default=5, ge=1, le=3650)
+
+    @field_validator("supplier_id", "product_id", "warehouse_id")
+    @classmethod
+    def strip_non_empty_id(cls, val: str) -> str:
+        cleaned = val.strip()
+        if not cleaned:
+            raise ValueError("Identifier must not be empty or whitespace")
+        return cleaned
 
 
 @router.get("/orders", summary="List all procurement purchase orders")
@@ -166,6 +174,10 @@ async def receive_purchase_order_endpoint(
     result = persistence.receive_purchase_order(po_id)
     if not result:
         raise HTTPException(status_code=404, detail=f"Purchase order '{po_id}' not found")
+    if result.get("already_received"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Purchase order '{po_id}' has already been received")
+    if result.get("cancelled"):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"Purchase order '{po_id}' is cancelled and cannot be received")
 
     # Dispatch canonical InventoryReplenished event to update agent blackboard and digital twin state
     await dispatch_event(

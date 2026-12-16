@@ -52,7 +52,7 @@ class RiskAgent(BaseAgent):
                 risk_score += pts
                 risk_factors.append({"factor": "supplier_lead_time_variability", "points": pts})
         elif supplier_state.get("lead_time_days"):
-            lt = int(supplier_state.get("lead_time_days", 4))
+            lt = int(supplier_state.get("lead_time_days") or 4)
             if lt > 5:
                 pts = round(lt * 2.0, 1)
                 risk_score += pts
@@ -70,7 +70,7 @@ class RiskAgent(BaseAgent):
             risk_score += 8.0
             risk_factors.append({"factor": "intermodal_rail_transfer_risk", "points": 8.0})
 
-        transit_days = int(shipment_state.get("transit_days", 2))
+        transit_days = int(shipment_state.get("transit_days") or 2)
         if transit_days >= 3:
             pts = round(transit_days * 3.5, 1)
             risk_score += pts
@@ -86,7 +86,8 @@ class RiskAgent(BaseAgent):
             risk_factors.append({"factor": "expedited_order_sla_commitment", "points": 9.0})
 
         # ── 4. Evaluate Financial Margin Risk ─────────────────────────────────
-        margin_pct = float(finance_state.get("gross_margin_pct", 25.0))
+        raw_margin = finance_state.get("gross_margin_pct")
+        margin_pct = float(raw_margin if raw_margin is not None else 25.0)
         if margin_pct < 0.0:
             risk_score += 28.0
             risk_factors.append({"factor": "negative_gross_margin_breach", "points": 28.0})

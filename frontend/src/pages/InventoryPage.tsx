@@ -66,8 +66,11 @@ export const InventoryPage: React.FC = () => {
         }
         await fetchInventory(true);
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Autonomous scan error:', err);
+      if (isMountedRef.current) {
+        setScanMessage(`Autonomous scan failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      }
     } finally {
       if (isMountedRef.current) setIsScanning(false);
     }
@@ -82,8 +85,11 @@ export const InventoryPage: React.FC = () => {
         setScanMessage(res.message);
         await fetchInventory(true);
       }
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Auto heal error:', err);
+      if (isMountedRef.current) {
+        setScanMessage(`Auto-heal failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+      }
     } finally {
       if (isMountedRef.current) setIsAutoHealing(false);
     }

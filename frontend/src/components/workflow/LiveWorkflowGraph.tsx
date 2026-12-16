@@ -7,7 +7,7 @@ import {
   Sliders,
 } from 'lucide-react';
 import { workflowApi, ordersApi } from '../../services/api';
-import type { WorkflowStatus, AgentTrace } from '../../types';
+import type { WorkflowStatus, AgentTrace, BlackboardEntry, WorkflowSummary } from '../../types';
 import { CATALOG_PRODUCTS } from '../../utils/formatters';
 import { BusinessDataView } from '../common/BusinessDataView';
 
@@ -84,7 +84,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
   const [viewMode, setViewMode] = useState<'stream' | 'blueprint'>('stream');
   const [isExecuting, setIsExecuting] = useState(false);
   const [delaySeconds, setDelaySeconds] = useState<number>(0.8);
-  const [recentWorkflows, setRecentWorkflows] = useState<any[]>([]);
+  const [recentWorkflows, setRecentWorkflows] = useState<WorkflowSummary[]>([]);
   const [autoFollow, setAutoFollow] = useState<boolean>(true);
 
   // Order launcher inputs
@@ -93,7 +93,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
   const [quantity, setQuantity] = useState(15);
   const [activeTab, setActiveTab] = useState<'decision' | 'input' | 'output' | 'events' | 'blackboard'>('decision');
 
-  const pollIntervalRef = useRef<any>(null);
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isMountedRef = useRef(true);
   const userSelectedRef = useRef<boolean>(false);
 
@@ -148,7 +148,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
           setIsExecuting(true);
         }
       }
-    } catch (err) {
+    } catch {
       // Keep existing
     }
   }, []);
@@ -156,17 +156,35 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
   // Sync polling when workflow is running
   useEffect(() => {
     if (!workflowId) return;
-    loadWorkflowData(workflowId, false);
+    let cancelled = false;
+    Promise.all([
+      workflowApi.getStatus(workflowId),
+      workflowApi.getTrace(workflowId),
+    ]).then(([statusRes, traceRes]) => {
+      if (cancelled || !isMountedRef.current) return;
+      setStatus(statusRes);
+      const tr = traceRes?.traces || [];
+      setTraces(tr);
+      if (!userSelectedRef.current) {
+        if (statusRes.active_agents && statusRes.active_agents.length > 0) {
+          setSelectedAgentCode(statusRes.active_agents[0]);
+        } else if (tr.length > 0) {
+          setSelectedAgentCode(tr[tr.length - 1].agent_code);
+        }
+      }
+      setIsExecuting(statusRes.workflow_status !== 'completed' && statusRes.workflow_status !== 'failed');
+    }).catch(() => {});
 
     if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
 
     pollIntervalRef.current = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadWorkflowData(workflowId, true);
+        void loadWorkflowData(workflowId, true);
       }
     }, 450);
 
     return () => {
+      cancelled = true;
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
   }, [workflowId, loadWorkflowData]);
@@ -197,7 +215,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
           delay_seconds: delaySeconds,
         });
         launchedWorkflowId = res.workflow_id;
-      } catch (err: any) {
+      } catch {
         // Resilient fallback to commercial orders API which executes the exact same 18-agent LangGraph workflow
         const orderRes = await ordersApi.create({
           customer_id: customerId,
@@ -209,12 +227,13 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
 
       setWorkflowId(launchedWorkflowId);
       if (onWorkflowSelect) onWorkflowSelect(launchedWorkflowId);
-      loadWorkflowData(launchedWorkflowId, false);
+      void loadWorkflowData(launchedWorkflowId, false);
 
       // Refresh recent list
       workflowApi.list(10).then((r) => setRecentWorkflows(r.items || [])).catch(() => {});
-    } catch (err: any) {
-      alert(`Failed to start workflow: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      alert(`Failed to start workflow: ${msg}`);
       setIsExecuting(false);
     }
   };
@@ -433,7 +452,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
               <option value="">Select Past...</option>
               {recentWorkflows.map((w) => (
                 <option key={w.workflow_id} value={w.workflow_id}>
-                  {w.workflow_id.slice(0, 10)}... ({w.workflow_status || w.status})
+                  {w.workflow_id.slice(0, 10)}... ({w.workflow_status})
                 </option>
               ))}
             </select>
@@ -917,9 +936,9 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                         <div style={{ fontSize: '11px', color: 'var(--c-text-muted)', marginTop: '2px' }}>
                           {trace?.decision
                             ? (typeof trace.decision === 'object' && 'summary' in trace.decision
-                                ? String((trace.decision as any).summary)
+                                ? String((trace.decision as Record<string, unknown>).summary)
                                 : typeof trace.decision === 'object' && 'action' in trace.decision
-                                ? String((trace.decision as any).action)
+                                ? String((trace.decision as Record<string, unknown>).action)
                                 : meta.shortRole)
                             : meta.shortRole}
                         </div>
@@ -1290,17 +1309,17 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      {selectedTrace.events_published.map((ev: any, i: number) => (
+                      {selectedTrace.events_published.map((ev: Record<string, unknown>, i: number) => (
                         <div key={i} style={{ background: 'var(--c-bg-subtle)', border: '1px solid var(--c-border)', borderRadius: '8px', padding: '12px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
                             <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--c-brand-accent)' }}>
-                              {ev.event_type || 'Domain Event'}
+                              {String(ev.event_type || 'Domain Event')}
                             </span>
                             <span style={{ fontSize: '10px', fontWeight: 600, padding: '2px 6px', borderRadius: '4px', background: 'rgba(37,99,235,0.1)', color: 'var(--c-brand-accent)' }}>
                               Event Bus
                             </span>
                           </div>
-                          <BusinessDataView data={ev.payload || ev} layout="grid" />
+                          <BusinessDataView data={ev.payload ?? ev} layout="grid" />
                         </div>
                       ))}
                     </div>
@@ -1322,7 +1341,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                             Topic: {topic.replace(/[_-]+/g, ' ')}
                           </div>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {(entries as any[]).map((entry, idx) => (
+                            {(entries as BlackboardEntry[]).map((entry, idx) => (
                               <div key={idx} style={{ background: '#ffffff', border: '1px solid var(--c-border-subtle)', borderRadius: '6px', padding: '10px' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                                   <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--c-brand-accent)' }}>

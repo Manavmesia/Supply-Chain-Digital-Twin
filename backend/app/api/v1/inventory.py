@@ -231,6 +231,16 @@ async def receive_replenishment_order(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Purchase order '{po_id}' not found",
         )
+    if result.get("already_received"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Purchase order '{po_id}' has already been received",
+        )
+    if result.get("cancelled"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Purchase order '{po_id}' is cancelled and cannot be received",
+        )
     return {
         "success": True,
         "message": f"Inbound replenishment {po_id} received successfully. Stock added to warehouse.",
@@ -344,7 +354,7 @@ async def auto_heal_all_replenishment(
     received = []
     for po in pending_pos:
         res = persistence.receive_purchase_order(po["po_id"])
-        if res:
+        if res and not res.get("already_received") and not res.get("cancelled"):
             received.append(res)
 
     summary_after = persistence.get_inventory_summary()

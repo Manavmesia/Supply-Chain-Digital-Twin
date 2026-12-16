@@ -14,7 +14,7 @@ from typing import Annotated, Any
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.api.v1.auth import require_authenticated_role
 from app.core import persistence
@@ -40,7 +40,15 @@ class ManualEventRequest(BaseModel):
     source_agent: str = Field(default="manual", min_length=1, max_length=50)
     payload: dict[str, Any] = Field(default_factory=dict)
     workflow_id: str | None = Field(default=None, max_length=100)
-    delay_seconds: float | None = Field(default=None, ge=0.0, le=10.0, description="Optional delay per agent call")
+    delay_seconds: float | None = Field(default=None, ge=0.0, le=10.0, allow_inf_nan=False, description="Optional delay per agent call")
+
+    @field_validator("event_type", "source_agent")
+    @classmethod
+    def strip_non_empty(cls, val: str) -> str:
+        cleaned = val.strip()
+        if not cleaned:
+            raise ValueError("Field must not be empty or whitespace")
+        return cleaned
 
 
 class EventResponse(BaseModel):
@@ -198,16 +206,37 @@ async def replay_event(
     move the message from the Dead Letter Queue back to the main exchange.
     In Phase 3 it resets the event status in the in-memory log.
     """
+    target_event = None
     for event in _EVENT_LOG:
         if event["event_id"] == event_id:
-            event["status"] = "replayed"
-            event["replayed_at"] = datetime.now(tz=timezone.utc).isoformat()
-            logger.info("Event replayed", event_id=event_id, event_type=event["event_type"])
-            return {
-                "event_id": event_id,
-                "status": "replayed",
-                "message": f"Event '{event['event_type']}' has been requeued for processing.",
-            }
+            target_event = event
+            break
+
+    if target_event is None:
+        target_event = persistence.get_event(event_id)
+
+    if target_event is not None:
+        replayed_at = datetime.now(tz=timezone.utc).isoformat()
+        target_event["status"] = "replayed"
+        target_event["replayed_at"] = replayed_at
+        try:
+            remediation = await dispatch_event_remediation(target_event)
+            target_event["subscribers"] = remediation.get("subscribers", [])
+            target_event["remediation_summary"] = remediation.get("remediation_summary", "")
+            target_event["autonomous_actions"] = remediation.get("autonomous_actions", [])
+            target_event["remediation_trace"] = remediation.get("remediation_trace", [])
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Event replay remediation error", event_id=event_id, error=str(exc))
+        try:
+            persistence.save_event(target_event)
+        except Exception:
+            pass
+        logger.info("Event replayed", event_id=event_id, event_type=target_event["event_type"])
+        return {
+            "event_id": event_id,
+            "status": "replayed",
+            "message": f"Event '{target_event['event_type']}' has been requeued for processing.",
+        }
 
     raise HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,

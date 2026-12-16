@@ -84,8 +84,31 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
 
   const isMountedRef = useRef(true);
 
+  const loadRecentEvents = React.useCallback(async () => {
+    try {
+      const res = await eventsApi.list({ limit: 12 });
+      if (isMountedRef.current && res.items) {
+        setRecentEvents(res.items);
+        setCurrentEvent((prev) => {
+          if (prev) return prev;
+          if (res.items.length > 0) {
+            const first = res.items[0];
+            if (first.subscribers && first.subscribers.length > 0) {
+              setSelectedAgentCode(first.subscribers[0]);
+            }
+            return first;
+          }
+          return prev;
+        });
+      }
+    } catch (e) {
+      console.warn('Failed to load recent events:', e);
+    }
+  }, []);
+
   // Load delay config and recent events
   useEffect(() => {
+    isMountedRef.current = true;
     workflowApi.getConfig().then((res) => {
       if (res?.delay_seconds !== undefined) {
         setDelaySeconds(res.delay_seconds);
@@ -95,36 +118,41 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
     if (initialEventId) {
       eventsApi.getTrace(initialEventId).then((tr) => {
         if (isMountedRef.current && tr) {
-          setCurrentEvent(tr as any);
+          setCurrentEvent({ ...tr, payload: {}, workflow_id: null });
         }
       }).catch(() => {});
     }
 
-    loadRecentEvents();
-  }, [initialEventId]);
-
-  const loadRecentEvents = async () => {
-    try {
-      const res = await eventsApi.list({ limit: 12 });
+    eventsApi.list({ limit: 12 }).then((res) => {
       if (isMountedRef.current && res.items) {
         setRecentEvents(res.items);
-        if (res.items.length > 0 && !currentEvent) {
-          setCurrentEvent(res.items[0]);
-          if (res.items[0].subscribers && res.items[0].subscribers.length > 0) {
-            setSelectedAgentCode(res.items[0].subscribers[0]);
+        setCurrentEvent((prev) => {
+          if (prev) return prev;
+          if (res.items.length > 0) {
+            const first = res.items[0];
+            if (first.subscribers && first.subscribers.length > 0) {
+              setSelectedAgentCode(first.subscribers[0]);
+            }
+            return first;
           }
-        }
+          return prev;
+        });
       }
-    } catch (e) {
+    }).catch((e) => {
       console.warn('Failed to load recent events:', e);
-    }
-  };
+    });
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [initialEventId, loadRecentEvents]);
 
   const handleDelayChange = async (val: number) => {
     setDelaySeconds(val);
     try {
       await workflowApi.setConfig(val);
-    } catch {}
+    } catch {
+      // Best-effort delay update
+    }
   };
 
   // Trigger an event with live animated agent workflow
@@ -144,12 +172,13 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
       // Fetch the updated event with its full remediation trace
       const detail = await eventsApi.getTrace(res.event_id);
       if (isMountedRef.current) {
-        setCurrentEvent(detail as any);
+        setCurrentEvent({ ...detail, payload: {}, workflow_id: null });
         if (onEventSelect) onEventSelect(res.event_id);
-        loadRecentEvents();
+        void loadRecentEvents();
       }
-    } catch (err: any) {
-      alert(`Event dispatch failed: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      alert(`Event dispatch failed: ${msg}`);
     } finally {
       if (isMountedRef.current) {
         setIsExecuting(false);
@@ -242,12 +271,14 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
                 const evId = e.target.value;
                 try {
                   const tr = await eventsApi.getTrace(evId);
-                  setCurrentEvent(tr as any);
+                  setCurrentEvent({ ...tr, payload: {}, workflow_id: null });
                   if (tr.subscribers && tr.subscribers.length > 0) {
                     setSelectedAgentCode(tr.subscribers[0]);
                   }
                   if (onEventSelect) onEventSelect(evId);
-                } catch {}
+                } catch {
+                  // Ignore trace fetch failure
+                }
               }}
               style={{
                 fontSize: '12px',

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ordersApi } from '../services/api';
-import type { Order } from '../types';
+import type { Order, OrderStats } from '../types';
 import {
   Plus,
   RefreshCw,
@@ -43,18 +43,24 @@ const BASELINE_CUSTOMERS = [
 export const OrdersPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlOrderId = searchParams.get('order_id') || searchParams.get('id');
-  const urlProcessedRef = useRef<string | null>(null);
 
   const [orders, setOrders] = useState<Order[]>([]);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<OrderStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('all');
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [drawerTab, setDrawerTab] = useState<'overview' | 'decision-trail'>('overview');
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
+  const [userDrawerTab, setUserDrawerTab] = useState<'overview' | 'decision-trail' | null>(null);
+
+  const effectiveSelectedId = selectedOrderId === '__dismissed__' ? null : (selectedOrderId || urlOrderId || null);
+  const selectedOrder = effectiveSelectedId ? (orders.find((o) => o.order_id === effectiveSelectedId) || null) : null;
+  const drawerTab: 'overview' | 'decision-trail' =
+    userDrawerTab ?? (searchParams.get('tab') === 'decision' ? 'decision-trail' : 'overview');
+  const setDrawerTab = (tab: 'overview' | 'decision-trail') => setUserDrawerTab(tab);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
 
   // New order form
   const [formCustomerId, setFormCustomerId] = useState(BASELINE_CUSTOMERS[0].id);
@@ -74,11 +80,6 @@ export const OrdersPage: React.FC = () => {
       if (isMountedRef.current) {
         setOrders(listRes.items || []);
         setStats(statRes);
-        setSelectedOrder((prev) => {
-          if (!prev) return null;
-          const updated = (listRes.items || []).find((o: Order) => o.order_id === prev.order_id);
-          return updated || prev;
-        });
       }
     } catch (err) {
       console.error('Failed to load orders:', err);
@@ -90,46 +91,45 @@ export const OrdersPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    let ignore = false;
     isMountedRef.current = true;
-    loadData();
+    Promise.all([
+      ordersApi.list({ limit: 100 }),
+      ordersApi.getStats(),
+    ]).then(([listRes, statRes]) => {
+      if (!ignore && isMountedRef.current) {
+        setOrders(listRes.items || []);
+        setStats(statRes);
+        setLoading(false);
+      }
+    }).catch((err) => {
+      console.error('Failed to load orders:', err);
+      if (!ignore && isMountedRef.current) setLoading(false);
+    });
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadData(true);
+        void loadData(true);
       }
     }, 3500);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        loadData(true);
+        void loadData(true);
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
+      ignore = true;
       isMountedRef.current = false;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [loadData]);
 
-  useEffect(() => {
-    if (urlOrderId && orders.length > 0) {
-      if (urlProcessedRef.current !== urlOrderId) {
-        urlProcessedRef.current = urlOrderId;
-        const match = orders.find(o => o.order_id === urlOrderId);
-        if (match) {
-          setSelectedOrder(match);
-          if (searchParams.get('tab') === 'decision') {
-            setDrawerTab('decision-trail');
-          }
-        }
-      }
-    }
-  }, [urlOrderId, orders, searchParams]);
-
   const handleCloseDrawer = () => {
-    setSelectedOrder(null);
-    urlProcessedRef.current = 'dismissed';
+    setSelectedOrderId('__dismissed__');
+    setUserDrawerTab(null);
     if (searchParams.has('order_id') || searchParams.has('id') || searchParams.has('tab')) {
       const next = new URLSearchParams(searchParams);
       next.delete('order_id');
@@ -141,6 +141,16 @@ export const OrdersPage: React.FC = () => {
 
   const handleCreateOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingOrder) return;
+    const seen = new Set<string>();
+    for (const it of orderItems) {
+      if (seen.has(it.product_id)) {
+        setActionMessage('Duplicate product selected in order line items. Please combine quantities into one row.');
+        return;
+      }
+      seen.add(it.product_id);
+    }
+    setSubmittingOrder(true);
     try {
       const res = await ordersApi.create({
         customer_id: formCustomerId,
@@ -150,13 +160,18 @@ export const OrdersPage: React.FC = () => {
       setShowCreateModal(false);
       setActionMessage(`Order ${res.order_id} created successfully.`);
       await loadData(true);
-    } catch (err: any) {
-      setActionMessage(`Order creation failed: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setActionMessage(`Order creation failed: ${msg}`);
+    } finally {
+      setSubmittingOrder(false);
     }
   };
 
   const handleAddItemRow = () => {
-    setOrderItems([...orderItems, { product_id: CATALOG_PRODUCTS[0].id, quantity: 5 }]);
+    const used = new Set(orderItems.map((i) => i.product_id));
+    const nextProd = CATALOG_PRODUCTS.find((p) => !used.has(p.id)) || CATALOG_PRODUCTS[0];
+    setOrderItems([...orderItems, { product_id: nextProd.id, quantity: 5 }]);
   };
 
   const handleRemoveItemRow = (index: number) => {
@@ -310,7 +325,7 @@ export const OrdersPage: React.FC = () => {
                   key={ord.order_id}
                   style={{ cursor: 'pointer' }}
                   onClick={() => {
-                    setSelectedOrder(ord);
+                    setSelectedOrderId(ord.order_id);
                     setDrawerTab('overview');
                   }}
                 >
@@ -319,7 +334,7 @@ export const OrdersPage: React.FC = () => {
                   </td>
                   <td>
                     <div style={{ color: 'var(--c-text-primary)', fontWeight: 500 }}>
-                      {ord.customer?.name || (ord as any).customer_name || 'Enterprise Client'}
+                      {ord.customer?.name || ord.customer_name || 'Enterprise Client'}
                     </div>
                     <div style={{ fontSize: 'var(--text-xs)', color: 'var(--c-text-muted)' }}>
                       {ord.customer?.email || 'contact@client.com'}
@@ -368,7 +383,7 @@ export const OrdersPage: React.FC = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedOrder(ord);
+                          setSelectedOrderId(ord.order_id);
                           setDrawerTab('decision-trail');
                         }}
                         title="Decision Audit"
@@ -399,7 +414,7 @@ export const OrdersPage: React.FC = () => {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          setSelectedOrder(ord);
+                          setSelectedOrderId(ord.order_id);
                           setDrawerTab('overview');
                         }}
                         title="Order Details"
@@ -554,7 +569,7 @@ export const OrdersPage: React.FC = () => {
                     Customer Account
                   </div>
                   <div style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a' }}>
-                    {selectedOrder.customer?.name || (selectedOrder as any).customer_name || 'Enterprise Customer'}
+                    {selectedOrder.customer?.name || selectedOrder.customer_name || 'Enterprise Customer'}
                   </div>
                   <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
                     {selectedOrder.customer?.email || 'procurement@client.com'}
@@ -581,10 +596,10 @@ export const OrdersPage: React.FC = () => {
                       >
                         <div>
                           <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
-                            {(item as any).product_name || 'Industrial System Component'}
+                            {item.product_name || 'Industrial System Component'}
                           </div>
                           <div style={{ fontSize: '11px', color: '#64748b' }}>
-                            {(item as any).sku || 'SKU-001'} &bull; Qty: {item.quantity}
+                            {item.sku || 'SKU-001'} &bull; Qty: {item.quantity}
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
@@ -710,7 +725,7 @@ export const OrdersPage: React.FC = () => {
                 <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Priority Level</label>
                 <select
                   value={formPriority}
-                  onChange={(e) => setFormPriority(e.target.value as any)}
+                  onChange={(e) => setFormPriority(e.target.value as 'low' | 'standard' | 'high' | 'critical')}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
                 >
                   <option value="standard">Standard Priority</option>
@@ -792,9 +807,10 @@ export const OrdersPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
+                  disabled={submittingOrder}
                   className="btn-primary"
                 >
-                  Submit Commercial Order
+                  {submittingOrder ? 'Submitting...' : 'Submit Commercial Order'}
                 </button>
               </div>
             </form>

@@ -134,7 +134,8 @@ export interface RecentReport {
 export interface Order {
   order_id: string;
   customer_id: string;
-  customer: {
+  customer_name?: string;
+  customer?: {
     name: string | null;
     tier: string | null;
     email: string | null;
@@ -151,9 +152,18 @@ export interface Order {
 export interface OrderItem {
   order_item_id: string;
   product_id: string;
+  product_name?: string;
+  sku?: string;
   quantity: number;
   unit_price: string;
   line_total: string;
+}
+
+export interface OrderStats {
+  total_orders: number;
+  total_revenue: string;
+  by_status: Record<string, number>;
+  by_priority: Record<string, number>;
 }
 
 // Inventory

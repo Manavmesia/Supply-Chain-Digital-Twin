@@ -62,12 +62,12 @@ class SustainabilityAgent(BaseAgent):
         decisions = list(state.get("decisions") or [])
         now = datetime.now(timezone.utc)
 
-        freight_mode = shipment_state.get("freight_mode", "road").lower()
+        freight_mode = str(shipment_state.get("freight_mode") or "road").lower()
         if freight_mode not in _CO2_FACTORS:
             freight_mode = "road"
 
         # ── 1. Calculate realistic distance and weight ─────────────────────────
-        route_str = shipment_state.get("route", "")
+        route_str = str(shipment_state.get("route") or "")
         distance_km = 1200.0
         if "Newark" in route_str and "New York" in route_str:
             distance_km = 45.0
@@ -87,7 +87,7 @@ class SustainabilityAgent(BaseAgent):
             distance_km = _MOCK_DISTANCES[freight_mode]
 
         items: list[dict] = order.get("items") or []
-        total_qty = sum(int(i.get("quantity", 1)) for i in items)
+        total_qty = sum(max(1, int(i.get("quantity") or 1)) for i in items)
         estimated_weight_kg = max(5.0, float(total_qty) * 2.8)
 
         # CO2 formula: weight_tonnes × distance_km × emission_factor

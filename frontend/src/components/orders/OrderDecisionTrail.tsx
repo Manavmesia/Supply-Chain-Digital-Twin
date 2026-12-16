@@ -46,7 +46,6 @@ const AGENT_LAYER: Record<string, { color: string; label: string }> = {
 
 export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
   workflowId,
-  orderId: _orderId,
   onRefresh,
 }) => {
   const [loading, setLoading] = useState(true);
@@ -60,7 +59,6 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
 
   const loadData = useCallback(async (isSilent = false) => {
     if (!workflowId) return;
-    if (!isSilent) setLoading(true);
     try {
       const [statusRes, traceRes] = await Promise.all([
         workflowApi.getStatus(workflowId),
@@ -76,15 +74,33 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
   }, [workflowId]);
 
   useEffect(() => {
-    loadData(false);
-    if (status?.workflow_status === 'completed' || status?.workflow_status === 'failed') return;
+    if (!workflowId) return;
+    let cancelled = false;
+    Promise.all([
+      workflowApi.getStatus(workflowId),
+      workflowApi.getTrace(workflowId),
+    ]).then(([statusRes, traceRes]) => {
+      if (!cancelled) {
+        setStatus(statusRes);
+        setTraces(traceRes?.traces || []);
+        setLoading(false);
+      }
+    }).catch(() => {
+      if (!cancelled) setLoading(false);
+    });
+    if (status?.workflow_status === 'completed' || status?.workflow_status === 'failed') {
+      return () => { cancelled = true; };
+    }
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadData(true);
+        void loadData(true);
       }
     }, 2500);
-    return () => clearInterval(interval);
-  }, [loadData, status?.workflow_status]);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [workflowId, loadData, status?.workflow_status]);
 
   const handleApprove = async () => {
     if (!workflowId) return;
@@ -456,7 +472,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                       {activeTab === 'events' && (
                         hasEvents ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {trace.events_published.map((ev: any, ei: number) => (
+                            {trace.events_published.map((ev: Record<string, unknown>, ei: number) => (
                               <div
                                 key={ei}
                                 style={{
@@ -467,9 +483,9 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                                 }}
                               >
                                 <div style={{ fontSize: '11px', fontWeight: 600, color: '#7c3aed', marginBottom: '4px' }}>
-                                  {ev.event_type || 'Event Published'}
+                                  {String(ev.event_type || 'Event Published')}
                                 </div>
-                                <BusinessDataView data={ev.payload || ev} layout="grid" />
+                                <BusinessDataView data={ev.payload ?? ev} layout="grid" />
                               </div>
                             ))}
                           </div>

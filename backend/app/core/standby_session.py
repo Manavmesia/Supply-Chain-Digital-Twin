@@ -544,6 +544,9 @@ def create_standby_session(
                 return m
             return _scalar(None)
 
+        if "from manufacturing_orders" in q or "manufacturing_orders." in q:
+            return _scalar(0)
+
         if "coalesce" in q or "avg" in q or "sum" in q or "count" in q:
             try:
                 target_pid = None

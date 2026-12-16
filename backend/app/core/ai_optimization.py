@@ -39,17 +39,17 @@ def calculate_dynamic_safety_stock(
     Returns:
         Integer safety stock buffer.
     """
-    if mean_daily_demand <= 0:
+    if not math.isfinite(mean_daily_demand) or mean_daily_demand <= 0:
         return 10
     
     # Bound service level between 0.80 and 0.999
-    sla = max(0.80, min(0.999, service_level))
+    sla = max(0.80, min(0.999, service_level if math.isfinite(service_level) else 0.98))
     z = statistics.NormalDist().inv_cdf(sla)
     
-    l_avg = max(1.0, mean_lead_time_days)
-    sigma_d = max(0.5, std_daily_demand)
+    l_avg = max(1.0, mean_lead_time_days if math.isfinite(mean_lead_time_days) else 1.0)
+    sigma_d = max(0.5, std_daily_demand if math.isfinite(std_daily_demand) else 0.5)
     d_avg = max(1.0, mean_daily_demand)
-    sigma_l = max(0.2, std_lead_time_days)
+    sigma_l = max(0.2, std_lead_time_days if math.isfinite(std_lead_time_days) else 0.2)
     
     # Combined variance
     variance = (l_avg * (sigma_d ** 2)) + ((d_avg ** 2) * (sigma_l ** 2))
@@ -77,9 +77,9 @@ def calculate_optimal_reorder_quantity(
     Returns:
         Integer optimal batch order quantity.
     """
-    d = max(10.0, float(annual_demand))
-    s = max(10.0, float(order_setup_cost))
-    h = max(1.0, float(holding_cost_per_unit_per_year))
+    d = max(10.0, float(annual_demand) if math.isfinite(float(annual_demand)) else 10.0)
+    s = max(10.0, float(order_setup_cost) if math.isfinite(float(order_setup_cost)) else 85.0)
+    h = max(1.0, float(holding_cost_per_unit_per_year) if math.isfinite(float(holding_cost_per_unit_per_year)) else 18.0)
     
     raw_eoq = math.sqrt((2.0 * d * s) / h)
     return max(min_batch, int(math.ceil(raw_eoq)))
@@ -118,10 +118,13 @@ def calculate_holt_trend_forecast(
             "method": "default_baseline",
         }
     
-    series = [float(x) for x in historical_series if x is not None]
+    series = [float(x) for x in historical_series if x is not None and math.isfinite(float(x))]
+    alpha = max(0.01, min(0.99, float(alpha) if math.isfinite(float(alpha)) else 0.35))
+    beta = max(0.01, min(0.99, float(beta) if math.isfinite(float(beta)) else 0.15))
+    promo_multiplier = float(promo_multiplier) if math.isfinite(float(promo_multiplier)) else 1.0
     if len(series) < 2:
         val = series[0] if series else 50.0
-        adjusted = max(1, int(round(val * promo_multiplier)))
+        adjusted = max(1, int(round(val * max(0.5, promo_multiplier))))
         return {
             "forecast_quantity": adjusted,
             "level": val,

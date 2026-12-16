@@ -595,6 +595,8 @@ def reserve_inventory_units(
     conn: sqlite3.Connection | None = None,
 ) -> bool:
     """Reserve required units in live inventory table when an order is placed."""
+    if int(quantity) <= 0:
+        return False
     now_iso = datetime.now(timezone.utc).isoformat()
     if conn is not None:
         return _do_reserve(conn, product_id, quantity, warehouse_id, now_iso)
@@ -654,6 +656,8 @@ def fulfill_inventory_units(
     conn: sqlite3.Connection | None = None,
 ) -> None:
     """Commit and deduct fulfilled units from live available and reserved stock."""
+    if int(quantity) <= 0:
+        return
     now_iso = datetime.now(timezone.utc).isoformat()
     if conn is not None:
         _do_fulfill(conn, product_id, quantity, now_iso)
@@ -1545,6 +1549,8 @@ def replenish_inventory_units(
     warehouse_id: str | None = None,
 ) -> bool:
     """Add procured units back into live warehouse inventory (closes replenishment loop)."""
+    if int(quantity) <= 0:
+        return False
     now_iso = datetime.now(timezone.utc).isoformat()
     with _get_connection() as conn:
         row = None
@@ -1577,7 +1583,7 @@ def replenish_inventory_units(
 
 
 def receive_purchase_order(po_id: str) -> dict[str, Any] | None:
-    """Mark an inbound purchase order as received and replenish warehouse stock."""
+    """Mark an inbound purchase order as received and replenish warehouse stock (idempotent)."""
     with _get_connection() as conn:
         row = conn.execute(
             "SELECT * FROM purchase_orders WHERE po_id = ?",
@@ -1585,6 +1591,24 @@ def receive_purchase_order(po_id: str) -> dict[str, Any] | None:
         ).fetchone()
         if not row:
             return None
+        if row["status"] == "received":
+            return {
+                "po_id": row["po_id"],
+                "status": "received",
+                "product_id": row["product_id"],
+                "quantity_replenished": 0,
+                "warehouse_id": row["warehouse_id"],
+                "already_received": True,
+            }
+        if row["status"] == "cancelled":
+            return {
+                "po_id": row["po_id"],
+                "status": "cancelled",
+                "product_id": row["product_id"],
+                "quantity_replenished": 0,
+                "warehouse_id": row["warehouse_id"],
+                "cancelled": True,
+            }
         conn.execute(
             "UPDATE purchase_orders SET status = 'received' WHERE po_id = ?",
             (po_id,),

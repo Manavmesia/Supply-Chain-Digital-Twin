@@ -29,6 +29,7 @@ export const ProcurementPage: React.FC = () => {
   const [receivingId, setReceivingId] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [submittingPo, setSubmittingPo] = useState(false);
 
   // New PO form states
   const [selectedSupplierId, setSelectedSupplierId] = useState('sup00000-0000-0000-0000-000000000001');
@@ -66,22 +67,43 @@ export const ProcurementPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    let ignore = false;
     isMountedRef.current = true;
-    loadData();
+    Promise.all([
+      procurementApi.listOrders({ limit: 100 }),
+      procurementApi.getSuppliers(),
+      procurementApi.getStats(),
+    ]).then(([ordRes, supRes, statRes]) => {
+      if (!ignore && isMountedRef.current) {
+        setOrders(ordRes.items || []);
+        const sups = supRes.items || [];
+        setSuppliers(sups);
+        setSelectedSupplierId((prev) => {
+          if (sups.some((s: SupplierScorecard) => s.supplier_id === prev)) return prev;
+          return sups[0]?.supplier_id || prev;
+        });
+        setStats(statRes);
+        setLoading(false);
+      }
+    }).catch((err) => {
+      console.error('Failed to load procurement data:', err);
+      if (!ignore && isMountedRef.current) setLoading(false);
+    });
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadData(true);
+        void loadData(true);
       }
     }, 3500);
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        loadData(true);
+        void loadData(true);
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
+      ignore = true;
       isMountedRef.current = false;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -95,8 +117,9 @@ export const ProcurementPage: React.FC = () => {
       const res = await procurementApi.receiveOrder(po.po_id);
       setActionMessage(`Stock received! ${res.details?.quantity_replenished ?? po.quantity} units replenished into warehouse.`);
       await loadData(true);
-    } catch (err: any) {
-      setActionMessage(`Receipt failed: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setActionMessage(`Receipt failed: ${msg}`);
     } finally {
       setReceivingId(null);
     }
@@ -104,6 +127,12 @@ export const ProcurementPage: React.FC = () => {
 
   const handleCreatePoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingPo) return;
+    if (!Number.isFinite(poQty) || poQty < 1 || !Number.isFinite(poUnitCost) || poUnitCost <= 0) {
+      setActionMessage('PO creation failed: Quantity must be >= 1 and Unit Cost must be > 0.');
+      return;
+    }
+    setSubmittingPo(true);
     try {
       const matchedSupplier = suppliers.find((s) => s.supplier_id === selectedSupplierId);
       await procurementApi.createOrder({
@@ -117,8 +146,11 @@ export const ProcurementPage: React.FC = () => {
       setShowCreateModal(false);
       setActionMessage(`Purchase order successfully issued to ${matchedSupplier?.name || 'supplier'}! Replenishment consignment dispatched.`);
       await loadData(true);
-    } catch (err: any) {
-      setActionMessage(`PO creation failed: ${err.message}`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setActionMessage(`PO creation failed: ${msg}`);
+    } finally {
+      setSubmittingPo(false);
     }
   };
 
@@ -502,10 +534,11 @@ export const ProcurementPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
+                  disabled={submittingPo}
                   className="btn-primary"
                   style={{ background: '#059669' }}
                 >
-                  Issue & Dispatch
+                  {submittingPo ? 'Issuing...' : 'Issue & Dispatch'}
                 </button>
               </div>
             </form>

@@ -180,11 +180,10 @@ class CEOAgent(BaseAgent):
             },
             "decisions": decisions,
             "workflow_status": workflow_status,
+            "requires_human_approval": bool(requires_human_approval),
             "order": {
                 **order,
                 "status": order_status,
             },
         }
-        if requires_human_approval:
-            result["requires_human_approval"] = True
         return result

@@ -67,7 +67,8 @@ class PricingAgent(BaseAgent):
                 "event_history": event_history,
             }
 
-        gross_margin_pct = float(finance_state.get("gross_margin_pct", 25.0))
+        raw_margin = finance_state.get("gross_margin_pct")
+        gross_margin_pct = float(raw_margin if raw_margin is not None else 25.0)
         pricing_results: list[dict[str, Any]] = []
 
         for item in items:
@@ -153,8 +154,8 @@ class PricingAgent(BaseAgent):
 
             # ── Calculate suggested price ─────────────────────────────────────
             if unit_price > Decimal("0"):
-                suggested_price = unit_price * Decimal(str(1 + adjustment_pct))
-                suggested_price = suggested_price.quantize(Decimal("0.01"))
+                suggested_price = (unit_price * Decimal(str(1 + adjustment_pct))).quantize(Decimal("0.01"))
+                suggested_price = max(Decimal("0.01"), suggested_price)
             else:
                 suggested_price = unit_price
 

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
 import { RefreshCw, LogOut, User } from 'lucide-react';
 import { healthApi } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth } from '../../context/useAuth';
 
 const PAGE_TITLES: Record<string, string> = {
   '/':              'Digital Twin Overview',
@@ -11,6 +11,9 @@ const PAGE_TITLES: Record<string, string> = {
   '/procurement':   'Procurement & Suppliers',
   '/inventory':     'Warehouse Inventory',
   '/control-tower': 'Incident Control Tower',
+  '/workflows':     'Multi-Agent Workflow Visualizer',
+  '/workflow':      'Multi-Agent Workflow Visualizer',
+  '/visualizer':    'Multi-Agent Workflow Visualizer',
   '/agents':        'Agent Directory',
   '/reports':       'Reports & Analytics',
 };

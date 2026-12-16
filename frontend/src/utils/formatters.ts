@@ -121,8 +121,8 @@ export function getProductInfo(id: string | null | undefined) {
 
 /** Formats a numerical currency string: e.g. $1,800.00 */
 export function formatCurrency(amount: string | number | null | undefined): string {
-  const num = typeof amount === 'number' ? amount : parseFloat(String(amount || 0));
-  if (isNaN(num)) return '$0.00';
+  const num = typeof amount === 'number' ? amount : parseFloat(String(amount ?? 0));
+  if (!Number.isFinite(num)) return '$0.00';
   return num.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 }
 
@@ -149,6 +149,7 @@ export function formatTimeAgo(isoString: string | null | undefined): string {
   if (!isoString) return '—';
   try {
     const d = new Date(isoString);
+    if (isNaN(d.getTime())) return '—';
     const now = new Date();
     const diffSec = Math.floor((now.getTime() - d.getTime()) / 1000);
     if (diffSec < 60) return 'Just now';

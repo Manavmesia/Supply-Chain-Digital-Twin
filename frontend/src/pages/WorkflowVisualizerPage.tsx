@@ -9,6 +9,7 @@ import {
 import { LiveWorkflowGraph } from '../components/workflow/LiveWorkflowGraph';
 import { LiveEventGraph } from '../components/workflow/LiveEventGraph';
 import { apiClient } from '../services/api';
+import type { SimulationResult, AgentTrace } from '../types';
 
 export const WorkflowVisualizerPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -23,20 +24,16 @@ export const WorkflowVisualizerPage: React.FC = () => {
   // Simulation states
   const [simScenario, setSimScenario] = useState('demand_spike');
   const [simRunning, setSimRunning] = useState(false);
-  const [simResult, setSimResult] = useState<any>(null);
+  const [simResult, setSimResult] = useState<SimulationResult | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(searchParams);
+    const params = new URLSearchParams();
     params.set('mode', activeMode);
     if (selectedWorkflowId && activeMode === 'workflow') {
       params.set('workflow_id', selectedWorkflowId);
-    } else {
-      params.delete('workflow_id');
     }
     if (selectedEventId && activeMode === 'events') {
       params.set('event_id', selectedEventId);
-    } else {
-      params.delete('event_id');
     }
     setSearchParams(params, { replace: true });
   }, [activeMode, selectedWorkflowId, selectedEventId, setSearchParams]);
@@ -48,14 +45,14 @@ export const WorkflowVisualizerPage: React.FC = () => {
       const { data } = await apiClient.post('/simulate', {
         scenario_type: simScenario,
         customer_id: '50000000-0000-0000-0000-000000000001',
-        items: [{ product_id: '22222222-0000-0000-0000-000000000001', quantity: 45 }],
+        items: [{ product_id: '30000000-0000-0000-0000-000000000001', quantity: 45 }],
       });
 
       // Poll simulation result
       const simId = data.simulation_id;
       const poll = setInterval(async () => {
         try {
-          const res = await apiClient.get(`/simulate/${simId}`);
+          const res = await apiClient.get<SimulationResult>(`/simulate/${simId}`);
           if (res.data.status === 'completed' || res.data.status === 'failed') {
             clearInterval(poll);
             setSimResult(res.data);
@@ -66,8 +63,9 @@ export const WorkflowVisualizerPage: React.FC = () => {
           setSimRunning(false);
         }
       }, 700);
-    } catch (e: any) {
-      alert(`Simulation failed: ${e.message}`);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : 'Unknown error';
+      alert(`Simulation failed: ${msg}`);
       setSimRunning(false);
     }
   };
@@ -308,7 +306,7 @@ export const WorkflowVisualizerPage: React.FC = () => {
                     Agent Execution Trail ({simResult.trace.length})
                   </h5>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {simResult.trace.map((t: any, i: number) => (
+                    {simResult.trace.map((t: AgentTrace, i: number) => (
                       <div
                         key={i}
                         style={{

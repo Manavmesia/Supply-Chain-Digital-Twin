@@ -19,6 +19,7 @@ import type {
   SimulationAccepted,
   SimulationResult,
   EventRecord,
+  EventRemediationStep,
   Shipment,
   ShipmentStats,
   ProcurementPO,
@@ -44,6 +45,24 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// Handle expired/revoked bearer tokens globally
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError) => {
+    if (
+      error.response?.status === 401 &&
+      !error.config?.url?.includes('/auth/token')
+    ) {
+      localStorage.removeItem('access_token');
+      localStorage.removeItem('user_info');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      }
+    }
+    return Promise.reject(error);
+  },
+);
 
 // Unified error handler
 function handleError(err: unknown): never {
@@ -495,7 +514,7 @@ export const eventsApi = {
         subscribers: string[];
         remediation_summary: string;
         autonomous_actions: Array<{ agent: string; action: string; details: string; timestamp: string }>;
-        remediation_trace: Array<any>;
+        remediation_trace: EventRemediationStep[];
       }>(`/events/${eventId}/trace`);
       return data;
     } catch (err) { return handleError(err); }
