@@ -20,9 +20,9 @@ import './App.css';
 const MainLayout: React.FC<{ systemOnline: boolean }> = ({ systemOnline }) => {
   return (
     <div className="layout">
-      <Sidebar systemOnline={systemOnline} />
+      <Sidebar />
       <div className="main-content">
-        <TopBar />
+        <TopBar isHealthy={systemOnline} />
         <main>
           <Routes>
             <Route path="/"              element={<DashboardPage />} />

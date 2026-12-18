@@ -9,7 +9,7 @@ import {
   Building2,
   AlertTriangle,
   Layers,
-  ShieldCheck,
+  Warehouse,
   TrendingUp,
   TrendingDown,
 } from 'lucide-react';
@@ -217,11 +217,11 @@ export const KPIGrid: React.FC<KPIGridProps> = ({ kpis, loading }) => {
       icon: <Layers size={16} />,
     },
     {
-      label: 'System',
-      value: 'Optimal',
-      sub: 'Operational',
-      badgeText: 'Live',
-      icon: <ShieldCheck size={16} />,
+      label: 'SKU Locations',
+      value: (kpis.total_inventory_locations ?? 0).toLocaleString(),
+      sub: 'Monitored stock points',
+      link: '/inventory',
+      icon: <Warehouse size={16} />,
     },
   ];
 

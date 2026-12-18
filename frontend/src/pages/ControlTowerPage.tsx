@@ -211,14 +211,9 @@ export const ControlTowerPage: React.FC = () => {
     <div className="page-container animate-fade-in">
       {/* Header */}
       <div className="page-header">
-        <div>
-          <h1 className="page-title">
-            Incident Control Tower
-          </h1>
-          <p className="page-subtitle">
-            Monitor operational exceptions, logistics delays, and automated incident resolution.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Monitor operational exceptions, logistics delays, and automated incident resolution.
+        </p>
         <div className="page-actions">
           <Link
             to="/workflows?mode=events"
@@ -298,7 +293,7 @@ export const ControlTowerPage: React.FC = () => {
           <div className="stat-value" style={{ color: exceptionCount > 0 ? '#dc2626' : '#059669' }}>
             {loading ? '—' : exceptionCount}
           </div>
-          <div className="stat-sub">{exceptionCount > 0 ? 'Active exceptions' : 'All lanes nominal'}</div>
+          <div className="stat-sub">{exceptionCount > 0 ? 'Requires attention' : 'All lanes nominal'}</div>
         </div>
 
         <div className="stat-card">

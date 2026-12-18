@@ -9,6 +9,7 @@ suppliers, carriers, routes, orders, order items, workflows, and events.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import uuid
 from datetime import datetime, timezone
@@ -19,8 +20,11 @@ import structlog
 
 logger = structlog.get_logger(__name__)
 
-# Storage directory in backend/.storage
-STORAGE_DIR = Path(__file__).resolve().parent.parent.parent / ".storage"
+# Storage directory in backend/.storage (overridable via DIGITAL_TWIN_STORAGE_DIR for isolated tests)
+STORAGE_DIR = Path(
+    os.environ.get("DIGITAL_TWIN_STORAGE_DIR")
+    or (Path(__file__).resolve().parent.parent.parent / ".storage")
+)
 DB_PATH = STORAGE_DIR / "digital_twin.db"
 
 
@@ -238,6 +242,11 @@ def init_db() -> None:
                 full_name TEXT,
                 is_active INTEGER DEFAULT 1,
                 created_at TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS fulfilled_orders (
+                order_id TEXT PRIMARY KEY,
+                fulfilled_at TEXT
             );
             """
         )
@@ -801,12 +810,17 @@ def save_workflow(
                     (item_id, ord_id, p_id, sku, p_name, qty, u_price, l_tot),
                 )
 
-        # Live inventory updates when order transitions
-        if order and items and (status_val == "completed" or order.get("status") == "delivered"):
-            for item in items:
-                p_id = str(item.get("product_id"))
-                qty = int(item.get("quantity") or 1)
-                fulfill_inventory_units(p_id, qty, conn=conn)
+        # Live inventory updates when order transitions (idempotent per order_id)
+        if order and items and order.get("order_id") and (status_val == "completed" or order.get("status") == "delivered"):
+            cur_fulfilled = conn.execute(
+                "INSERT OR IGNORE INTO fulfilled_orders (order_id, fulfilled_at) VALUES (?, ?)",
+                (str(order.get("order_id")), now_iso),
+            )
+            if cur_fulfilled.rowcount > 0:
+                for item in items:
+                    p_id = str(item.get("product_id"))
+                    qty = int(item.get("quantity") or 1)
+                    fulfill_inventory_units(p_id, qty, conn=conn)
 
         # Persist event history if present
         events = state.get("event_history")
@@ -1547,20 +1561,22 @@ def replenish_inventory_units(
     product_id: str,
     quantity: int,
     warehouse_id: str | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> bool:
     """Add procured units back into live warehouse inventory (closes replenishment loop)."""
     if int(quantity) <= 0:
         return False
     now_iso = datetime.now(timezone.utc).isoformat()
-    with _get_connection() as conn:
+
+    def _do_replenish(c: sqlite3.Connection) -> bool:
         row = None
         if warehouse_id:
-            row = conn.execute(
+            row = c.execute(
                 "SELECT inventory_id, available_qty, reserved_qty, safety_stock FROM inventory WHERE product_id = ? AND warehouse_id = ?",
                 (product_id, warehouse_id),
             ).fetchone()
         if not row:
-            row = conn.execute(
+            row = c.execute(
                 "SELECT inventory_id, available_qty, reserved_qty, safety_stock FROM inventory WHERE product_id = ? LIMIT 1",
                 (product_id,),
             ).fetchone()
@@ -1570,7 +1586,7 @@ def replenish_inventory_units(
             new_available = int(row["available_qty"]) + int(quantity)
             net = new_available - int(row["reserved_qty"])
             st = "critical" if net <= 0 else ("low" if net < int(row["safety_stock"]) else "ok")
-            conn.execute(
+            c.execute(
                 """
                 UPDATE inventory 
                 SET available_qty = ?, status = ?, updated_at = ?
@@ -1581,10 +1597,16 @@ def replenish_inventory_units(
             return True
         return False
 
+    if conn is not None:
+        return _do_replenish(conn)
+    with _get_connection() as c:
+        return _do_replenish(c)
+
 
 def receive_purchase_order(po_id: str) -> dict[str, Any] | None:
-    """Mark an inbound purchase order as received and replenish warehouse stock (idempotent)."""
+    """Mark an inbound purchase order as received and replenish warehouse stock atomically."""
     with _get_connection() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
             "SELECT * FROM purchase_orders WHERE po_id = ?",
             (po_id,),
@@ -1609,10 +1631,19 @@ def receive_purchase_order(po_id: str) -> dict[str, Any] | None:
                 "warehouse_id": row["warehouse_id"],
                 "cancelled": True,
             }
-        conn.execute(
-            "UPDATE purchase_orders SET status = 'received' WHERE po_id = ?",
+        cur = conn.execute(
+            "UPDATE purchase_orders SET status = 'received' WHERE po_id = ? AND status != 'received' AND status != 'cancelled'",
             (po_id,),
         )
+        if cur.rowcount == 0:
+            return {
+                "po_id": row["po_id"],
+                "status": "received",
+                "product_id": row["product_id"],
+                "quantity_replenished": 0,
+                "warehouse_id": row["warehouse_id"],
+                "already_received": True,
+            }
         # Mark any active deficit events for this product as remediated
         conn.execute(
             """
@@ -1624,12 +1655,13 @@ def receive_purchase_order(po_id: str) -> dict[str, Any] | None:
             """,
             (f'%"{row["product_id"]}"%',),
         )
-    # Add units to inventory
-    replenish_inventory_units(
-        product_id=row["product_id"],
-        quantity=int(row["quantity"]),
-        warehouse_id=row["warehouse_id"],
-    )
+        # Add units to inventory inside the same atomic transaction
+        replenish_inventory_units(
+            product_id=row["product_id"],
+            quantity=int(row["quantity"]),
+            warehouse_id=row["warehouse_id"],
+            conn=conn,
+        )
     return {
         "po_id": row["po_id"],
         "status": "received",
@@ -1965,6 +1997,26 @@ def list_users() -> list[dict[str, Any]]:
     with _get_connection() as conn:
         rows = conn.execute("SELECT username, role, full_name, is_active FROM users ORDER BY username").fetchall()
         return [dict(r) for r in rows]
+
+
+def get_customer(customer_id: str) -> dict[str, Any] | None:
+    """Retrieve a customer record by ID from persistent storage."""
+    with _get_connection() as conn:
+        row = conn.execute(
+            "SELECT customer_id, name, customer_tier, email, is_active FROM customers WHERE customer_id = ?",
+            (customer_id,),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def get_product(product_id: str) -> dict[str, Any] | None:
+    """Retrieve a product record by ID from persistent storage."""
+    with _get_connection() as conn:
+        row = conn.execute(
+            "SELECT product_id, sku, name, category, unit_price, active FROM products WHERE product_id = ?",
+            (product_id,),
+        ).fetchone()
+        return dict(row) if row else None
 
 
 

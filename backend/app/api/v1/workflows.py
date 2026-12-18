@@ -228,6 +228,10 @@ async def _run_workflow_inner(workflow_id: str, correlation_id: str, request: Or
             order_status = "pending"
             final_order["status"] = "pending"
             final_state["order"] = final_order
+        elif final_state.get("workflow_status") == "failed" and not order_status:
+            order_status = "cancelled"
+            final_order["status"] = "cancelled"
+            final_state["order"] = final_order
         if order_id and order_status:
             persistence.update_order_status(order_id, order_status)
 
@@ -284,6 +288,7 @@ async def get_workflow_config() -> dict[str, Any]:
 @router.post("/config/", include_in_schema=False)
 async def update_workflow_config(
     payload: WorkflowConfigPayload,
+    _user: Annotated[dict, Depends(require_authenticated_role("admin", "operator"))] = None,
 ) -> dict[str, Any]:
     """Update the global visual delay (in seconds) between agent calls."""
     new_delay = set_agent_delay(payload.delay_seconds)
@@ -580,6 +585,11 @@ async def human_override(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Workflow '{workflow_id}' not found",
         )
+    if state.get("workflow_status") in ("failed", "completed"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot override workflow '{workflow_id}' in terminal status '{state.get('workflow_status')}'",
+        )
 
     overrides = dict(state.get("human_overrides") or {})
     blackboard = dict(state.get("blackboard") or {})
@@ -610,10 +620,14 @@ async def human_override(
 
     elif request.action == "revert":
         overrides.pop(topic, None)
-        topic_entries = list(blackboard.get(topic) or [])
+        topic_entries = [dict(e) for e in (blackboard.get(topic) or [])]
         if topic_entries:
-            # Revert latest override to proposed
-            topic_entries[-1]["status"] = "proposed"
+            if topic_entries[-1].get("agent_id") == "human_override":
+                topic_entries.pop()
+                if topic_entries and topic_entries[-1].get("status") == "superseded":
+                    topic_entries[-1]["status"] = "proposed"
+            else:
+                topic_entries[-1]["status"] = "proposed"
             blackboard[topic] = topic_entries
 
     state["human_overrides"] = overrides

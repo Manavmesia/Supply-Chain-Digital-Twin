@@ -147,6 +147,30 @@ flowchart LR
 - **Business Intelligence & Compliance (`6` Agents):** Finance (`$50,000` approval gate), Risk Scoring, Dynamic Pricing, Procurement Strategy, Sustainability (`CO2e` tracking), and Quality Assurance.
 - **Coordination & Executive Reporting (`4` Agents):** Enterprise Planner, Multi-Agent Negotiation, CEO Governance, and Executive Explainability Reporting.
 
+### 4.3 Web Command Center Interface
+
+Below are live screenshots from the React Control Tower running against the backend API:
+
+#### Digital Twin Overview (Dashboard)
+Displays top-level operational KPIs, fulfillment pipeline breakdown by status, warehouse inventory distribution, and recent commercial orders.
+
+![Digital Twin Overview](../../screenshots/Screenshot%202026-12-18%20at%2012.44.38%E2%80%AFPM.png)
+
+#### Customer Orders
+Displays contracted revenue and order totals, status/priority filtering, approval states, and per-order decision audit access.
+
+![Customer Orders](../../screenshots/Screenshot%202026-12-18%20at%2012.45.11%E2%80%AFPM.png)
+
+#### Incident Control Tower
+Displays live telemetry events, active exceptions, automated mitigation counts, and event stream filters.
+
+![Incident Control Tower](../../screenshots/Screenshot%202026-12-18%20at%2012.48.16%E2%80%AFPM.png)
+
+#### Warehouse Inventory
+Displays regional hub stock levels (`Available`, `Reserved`, `Net Available`, `Safety Stock`), low-stock filters, autonomous stock scans, and replenishment receiving.
+
+![Warehouse Inventory](../../screenshots/Screenshot%202026-12-18%20at%2012.49.36%E2%80%AFPM.png)
+
 ---
 
 ## 5. Technology Stack Summary

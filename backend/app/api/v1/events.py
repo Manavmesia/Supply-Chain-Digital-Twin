@@ -106,33 +106,45 @@ async def inject_event(
 
     # Autonomous Multi-Agent Dispatch & Closed-Loop Remediation
     remediation: dict[str, Any] = {}
+    has_remediation = False
     try:
         remediation = await dispatch_event_remediation(event_record, delay_seconds=request.delay_seconds)
-        event_record["status"] = "remediated"
-        event_record["subscribers"] = remediation.get("subscribers", [])
+        subs = remediation.get("subscribers", [])
+        actions = remediation.get("autonomous_actions", [])
+        has_remediation = bool(subs or actions)
+        event_record["status"] = "remediated" if has_remediation else "recorded"
+        event_record["subscribers"] = subs
         event_record["remediation_summary"] = remediation.get("remediation_summary", "")
-        event_record["autonomous_actions"] = remediation.get("autonomous_actions", [])
+        event_record["autonomous_actions"] = actions
         event_record["remediation_trace"] = remediation.get("remediation_trace", [])
         persistence.save_event(event_record)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Event dispatcher remediation error", event_id=event_id, error=str(exc))
 
+    final_status = event_record["status"]
+    default_msg = (
+        "Event processed by subscribed agents."
+        if has_remediation
+        else "Event recorded; no registered subscribers for this event type."
+    )
+
     logger.info(
-        "Manual event injected and remediated by autonomous agents",
+        "Manual event processed",
         event_id=event_id,
         event_type=request.event_type,
         source=request.source_agent,
+        status=final_status,
         subscribers=remediation.get("subscribers", []),
     )
 
     return {
         "event_id": event_id,
         "event_type": request.event_type,
-        "status": "remediated",
+        "status": final_status,
         "timestamp": timestamp,
-        "message": remediation.get("remediation_summary") or "Event processed by subscribed agents.",
+        "message": remediation.get("remediation_summary") or default_msg,
         "subscribers": remediation.get("subscribers", []),
-        "remediation_status": "remediated",
+        "remediation_status": final_status,
         "remediation_summary": remediation.get("remediation_summary", ""),
         "autonomous_actions": remediation.get("autonomous_actions", []),
         "remediation_trace": remediation.get("remediation_trace", []),

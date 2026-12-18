@@ -173,12 +173,9 @@ export const ProcurementPage: React.FC = () => {
     <div className="page-container animate-fade-in">
       {/* Header */}
       <div className="page-header">
-        <div>
-          <h1 className="page-title">Procurement & Suppliers</h1>
-          <p className="page-subtitle">
-            Purchase orders, supplier scorecards, and warehouse stock replenishment.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Purchase orders, supplier scorecards, and warehouse stock replenishment.
+        </p>
         <div className="page-actions">
           <button onClick={() => loadData()} className="btn-secondary">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -235,14 +232,11 @@ export const ProcurementPage: React.FC = () => {
 
       {/* Supplier Scorecards Section */}
       <div className="card" style={{ marginBottom: 'var(--space-6)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <Building2 className="w-4 h-4 text-emerald-600" />
-            <h2 style={{ fontSize: 'var(--text-md)', fontWeight: 600, margin: 0, color: 'var(--c-text-primary)', letterSpacing: 'var(--track-snug)' }}>
-              Tier-1 Supplier Scorecard & Resilience Ranking
-            </h2>
-          </div>
-          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--c-text-muted)' }}>Automated Supplier Risk & Resilience Auditing</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
+          <Building2 className="w-4 h-4 text-emerald-600" />
+          <h2 style={{ fontSize: 'var(--text-md)', fontWeight: 600, margin: 0, color: 'var(--c-text-primary)', letterSpacing: 'var(--track-snug)' }}>
+            Tier-1 Supplier Scorecard & Resilience Ranking
+          </h2>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-4)' }}>

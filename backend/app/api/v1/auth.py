@@ -105,14 +105,22 @@ def get_user_record(username: str) -> dict[str, Any] | None:
 
 _FAILED_LOGIN_ATTEMPTS: dict[str, list[float]] = {}
 _RATE_LIMIT_WINDOW_SECONDS = 60
+_MAX_RATE_LIMIT_KEYS = 10_000
 
 
-def _check_login_rate_limit(client_identifier: str) -> None:
+def _prune_window(key: str, now: float) -> list[float]:
+    attempts = _FAILED_LOGIN_ATTEMPTS.get(key, [])
+    valid = [t for t in attempts if now - t < _RATE_LIMIT_WINDOW_SECONDS]
+    if valid:
+        _FAILED_LOGIN_ATTEMPTS[key] = valid
+    else:
+        _FAILED_LOGIN_ATTEMPTS.pop(key, None)
+    return valid
+
+
+def _check_login_rate_limit(client_identifier: str, client_ip: str | None = None) -> None:
     now = time.time()
-    attempts = _FAILED_LOGIN_ATTEMPTS.get(client_identifier, [])
-    # Keep only attempts in the active time window
-    valid_attempts = [t for t in attempts if now - t < _RATE_LIMIT_WINDOW_SECONDS]
-    _FAILED_LOGIN_ATTEMPTS[client_identifier] = valid_attempts
+    valid_attempts = _prune_window(client_identifier, now)
 
     if len(valid_attempts) >= settings.LOGIN_RATE_LIMIT_PER_MINUTE:
         logger.warning("Login rate limit triggered", client=client_identifier)
@@ -122,11 +130,25 @@ def _check_login_rate_limit(client_identifier: str) -> None:
             headers={"Retry-After": str(_RATE_LIMIT_WINDOW_SECONDS)},
         )
 
+    if client_ip:
+        ip_key = f"ip:{client_ip}"
+        ip_attempts = _prune_window(ip_key, now)
+        if len(ip_attempts) >= settings.LOGIN_RATE_LIMIT_PER_MINUTE * 4:
+            logger.warning("IP-level login rate limit triggered", ip=client_ip)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Too many failed login attempts from this IP. Please wait 1 minute before retrying.",
+                headers={"Retry-After": str(_RATE_LIMIT_WINDOW_SECONDS)},
+            )
 
-def _record_failed_attempt(client_identifier: str) -> None:
+
+def _record_failed_attempt(client_identifier: str, client_ip: str | None = None) -> None:
     now = time.time()
-    attempts = _FAILED_LOGIN_ATTEMPTS.setdefault(client_identifier, [])
-    attempts.append(now)
+    for key in ([client_identifier] + ([f"ip:{client_ip}"] if client_ip else [])):
+        if key not in _FAILED_LOGIN_ATTEMPTS and len(_FAILED_LOGIN_ATTEMPTS) >= _MAX_RATE_LIMIT_KEYS:
+            oldest_key = next(iter(_FAILED_LOGIN_ATTEMPTS))
+            _FAILED_LOGIN_ATTEMPTS.pop(oldest_key, None)
+        _FAILED_LOGIN_ATTEMPTS.setdefault(key, []).append(now)
 
 
 def _clear_failed_attempts(client_identifier: str) -> None:
@@ -173,10 +195,10 @@ async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> dic
     payload = _decode_token(token)
     username: str | None = payload.get("sub")
     user = get_user_record(username) if username else None
-    if user is None:
+    if user is None or not bool(user.get("is_active", 1)):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found",
+            detail="User not found or inactive",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
@@ -192,7 +214,9 @@ async def get_optional_current_user(
         payload = _decode_token(token)
         username: str | None = payload.get("sub")
         if username:
-            return get_user_record(username)
+            user = get_user_record(username)
+            if user and bool(user.get("is_active", 1)):
+                return user
     except Exception:
         return None
     return None
@@ -294,12 +318,12 @@ async def login(
     client_ip = request.client.host if request.client else "unknown"
     client_key = f"{client_ip}:{form.username}"
 
-    _check_login_rate_limit(client_key)
+    _check_login_rate_limit(client_key, client_ip=client_ip)
 
     user = get_user_record(form.username)
     stored_hash = user.get("password_hash") or user.get("password", "") if user else ""
-    if user is None or not verify_password(form.password, stored_hash):
-        _record_failed_attempt(client_key)
+    if user is None or not bool(user.get("is_active", 1)) or not verify_password(form.password, stored_hash):
+        _record_failed_attempt(client_key, client_ip=client_ip)
         logger.warning("Failed login attempt", username=form.username, ip=client_ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

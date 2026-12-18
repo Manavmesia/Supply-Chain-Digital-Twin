@@ -4,7 +4,6 @@ import {
   Layers,
   Zap,
   Cpu,
-  Activity,
 } from 'lucide-react';
 import { LiveWorkflowGraph } from '../components/workflow/LiveWorkflowGraph';
 import { LiveEventGraph } from '../components/workflow/LiveEventGraph';
@@ -74,30 +73,9 @@ export const WorkflowVisualizerPage: React.FC = () => {
     <div className="page-container animate-fade-in" style={{ maxWidth: '1440px', margin: '0 auto', padding: '24px 28px' }}>
       {/* Header */}
       <div className="page-header" style={{ marginBottom: '20px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '8px',
-                background: 'linear-gradient(135deg, #2563eb, #1d4ed8)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#ffffff',
-              }}
-            >
-              <Activity size={18} />
-            </div>
-            <h1 className="page-title" style={{ margin: 0, fontSize: '22px' }}>
-              Multi-Agent Workflow & Event Visualizer
-            </h1>
-          </div>
-          <p className="page-subtitle" style={{ margin: '4px 0 0' }}>
-            Real-time visual pacing, interactive topology inspection, and autonomous multi-agent remediation telemetry.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Real-time visual pacing, interactive topology inspection, and autonomous multi-agent remediation telemetry.
+        </p>
 
         {/* View Mode Switcher */}
         <div

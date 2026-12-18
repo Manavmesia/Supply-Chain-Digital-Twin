@@ -21,22 +21,25 @@ const PAGE_TITLES: Record<string, string> = {
 interface TopBarProps {
   onRefresh?: () => void;
   isLoading?: boolean;
+  isHealthy?: boolean;
 }
 
-export const TopBar: React.FC<TopBarProps> = ({ onRefresh, isLoading }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onRefresh, isLoading, isHealthy: isHealthyProp }) => {
   const location = useLocation();
   const { user, isAuthenticated, logout } = useAuth();
   const title = PAGE_TITLES[location.pathname] ?? 'Supply Chain Portal';
-  const [isHealthy, setIsHealthy] = useState(true);
+  const [polledHealthy, setPolledHealthy] = useState(true);
+  const isHealthy = isHealthyProp ?? polledHealthy;
 
   useEffect(() => {
+    if (isHealthyProp !== undefined) return;
     let mounted = true;
     const check = async () => {
       try {
         const res = await healthApi.check();
-        if (mounted) setIsHealthy(res.status === 'ok');
+        if (mounted) setPolledHealthy(res.status === 'ok');
       } catch {
-        if (mounted) setIsHealthy(false);
+        if (mounted) setPolledHealthy(false);
       }
     };
     check();
@@ -45,7 +48,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onRefresh, isLoading }) => {
       mounted = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [isHealthyProp]);
 
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
@@ -111,7 +114,10 @@ export const TopBar: React.FC<TopBarProps> = ({ onRefresh, isLoading }) => {
               borderRadius: 'var(--radius-sm)',
             }}>
               <User size={13} style={{ color: 'var(--c-text-muted)' }} />
-              <span><strong>{user.username}</strong> ({user.role})</span>
+              <span>
+                <strong>{user.username}</strong>
+                {user.role && user.role.toLowerCase() !== user.username.toLowerCase() ? ` (${user.role})` : ''}
+              </span>
             </div>
             <button
               onClick={logout}

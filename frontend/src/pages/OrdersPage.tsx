@@ -203,12 +203,9 @@ export const OrdersPage: React.FC = () => {
     <div className="page-container animate-fade-in">
       {/* Header */}
       <div className="page-header">
-        <div>
-          <h1 className="page-title">Customer Orders</h1>
-          <p className="page-subtitle">
-            Manage customer orders, priority allocations, and fulfillment execution.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Manage customer orders, priority allocations, and fulfillment execution.
+        </p>
         <div className="page-actions">
           <button onClick={() => loadData()} className="btn-secondary">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

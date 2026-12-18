@@ -297,7 +297,7 @@ code, .mono, .tech-spec {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-5);
   flex-wrap: wrap;
   gap: var(--space-4);
 }
@@ -314,7 +314,7 @@ code, .mono, .tech-spec {
 .page-subtitle {
   font-size: var(--text-base);
   color: var(--c-text-muted);
-  margin: var(--space-1) 0 0 0;
+  margin: 0;
   line-height: var(--lh-normal);
   font-weight: var(--fw-normal);
 }

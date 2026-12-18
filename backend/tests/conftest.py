@@ -6,14 +6,28 @@ after each test, so tests are fully isolated from one another and
 from the persistent seed data.
 """
 
+import os
+import shutil
+import tempfile
 import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
+
+# Isolate SQLite persistence for the entire pytest session before app imports persistence
+_TEST_STORAGE_DIR = tempfile.mkdtemp(prefix="dt_pytest_storage_")
+os.environ["DIGITAL_TWIN_STORAGE_DIR"] = _TEST_STORAGE_DIR
 
 import pytest
 import pytest_asyncio
 from app.core.config import settings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _cleanup_test_sqlite_storage():
+    """Clean up the isolated temporary SQLite directory after the pytest session."""
+    yield
+    shutil.rmtree(_TEST_STORAGE_DIR, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------

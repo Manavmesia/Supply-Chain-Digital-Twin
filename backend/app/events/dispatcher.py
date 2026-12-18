@@ -334,16 +334,20 @@ async def dispatch_event_remediation(event_record: dict[str, Any], delay_seconds
 
     # ── 6. Default / Generic Events ───────────────────────────────────────────
     else:
-        autonomous_actions = [
-            {
-                "agent": sub,
-                "action": "Autonomous Event Ingestion",
-                "details": f"Subscribed agent {sub} evaluated event payload and recorded state synchronization.",
-                "timestamp": now_iso,
-            }
-            for sub in (subscribers[:3] if subscribers else ["ADS-01"])
-        ]
-        remediation_summary = f"Event acknowledged and processed by subscribed agents: {', '.join(subscribers) if subscribers else 'Core System'}."
+        if not subscribers and event_type not in CANONICAL_EVENTS:
+            autonomous_actions = []
+            remediation_summary = f"Unregistered event '{event_type}' recorded with no active subscribers."
+        else:
+            autonomous_actions = [
+                {
+                    "agent": sub,
+                    "action": "Autonomous Event Ingestion",
+                    "details": f"Subscribed agent {sub} evaluated event payload and recorded state synchronization.",
+                    "timestamp": now_iso,
+                }
+                for sub in (subscribers[:3] if subscribers else ["ADS-01"])
+            ]
+            remediation_summary = f"Event acknowledged and processed by subscribed agents: {', '.join(subscribers) if subscribers else 'Core System'}."
 
     remediation_trace: list[dict[str, Any]] = []
     for idx, act in enumerate(autonomous_actions):
@@ -377,7 +381,7 @@ async def dispatch_event_remediation(event_record: dict[str, Any], delay_seconds
         "event_id": event_record.get("event_id"),
         "event_type": event_type,
         "subscribers": subscribers,
-        "remediation_status": "remediated",
+        "remediation_status": "remediated" if (subscribers or autonomous_actions) else "recorded",
         "remediation_summary": remediation_summary,
         "autonomous_actions": autonomous_actions,
         "remediation_trace": remediation_trace,

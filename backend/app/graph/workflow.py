@@ -87,12 +87,28 @@ def _make_node(
     _TRUNCATE_KEYS = {"event_history", "active_agents", "decisions", "errors"}
     _TRUNCATE_N = 3
 
+    def _summarize_blackboard(bb: dict) -> dict:
+        summary = {}
+        for topic, entries in bb.items():
+            if isinstance(entries, list) and entries:
+                latest = entries[-1]
+                summary[topic] = {
+                    "entries": len(entries),
+                    "agent_id": latest.get("agent_id"),
+                    "status": latest.get("status"),
+                    "confidence": latest.get("confidence"),
+                    "rationale": latest.get("rationale"),
+                }
+        return summary
+
     def _snapshot(state: dict) -> dict:
         snap = {}
         for k, v in state.items():
             if k in _SKIP_KEYS:
                 continue
-            if k in _TRUNCATE_KEYS and isinstance(v, list):
+            if k == "blackboard" and isinstance(v, dict):
+                snap[k] = _summarize_blackboard(v)
+            elif k in _TRUNCATE_KEYS and isinstance(v, list):
                 snap[k] = v[-_TRUNCATE_N:] if v else []
                 snap[k + "__total"] = len(v)
             else:
@@ -138,7 +154,7 @@ def _make_node(
             "duration_ms": duration_ms,
             "status": "failed" if output.get("workflow_status") == "failed" else "completed",
             "input": input_snapshot,
-            "output": {k: v for k, v in output.items() if k not in _SKIP_KEYS},
+            "output": _snapshot(output),
             "decision": next(
                 (d for d in reversed(output.get("decisions") or [])
                  if d.get("agent") == agent_cls.agent_code),

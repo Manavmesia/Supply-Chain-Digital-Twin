@@ -87,14 +87,9 @@ export const ReportsPage: React.FC = () => {
   return (
     <div className="page-container animate-fade-in">
       <div className="page-header">
-        <div>
-          <h1 className="page-title">
-            Reports & Analytics
-          </h1>
-          <p className="page-subtitle">
-            Executive operational reviews, sustainability audits, and supplier resilience scorecards.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Executive operational reviews, sustainability audits, and supplier resilience scorecards.
+        </p>
         <div className="page-actions">
           <button
             onClick={() => { setLoading(true); fetchReports(false); }}

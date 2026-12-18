@@ -89,7 +89,7 @@ async def get_procurement_stats() -> dict[str, Any]:
 @router.post("/orders", status_code=status.HTTP_201_CREATED, summary="Create/issue a Purchase Order")
 async def create_purchase_order(
     payload: CreatePurchaseOrderRequest,
-    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
+    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Issue a new inbound replenishment Purchase Order."""
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -168,7 +168,7 @@ async def create_purchase_order(
 @router.post("/orders/{po_id}/receive", summary="Receive inbound stock into warehouse")
 async def receive_purchase_order_endpoint(
     po_id: str,
-    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
+    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Receive PO shipment at warehouse dock, replenishing inventory stock in real time."""
     result = persistence.receive_purchase_order(po_id)

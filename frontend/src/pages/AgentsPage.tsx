@@ -89,14 +89,9 @@ export const AgentsPage: React.FC = () => {
   return (
     <div className="page-container animate-fade-in">
       <div className="page-header">
-        <div>
-          <h1 className="page-title">
-            Agent Directory
-          </h1>
-          <p className="page-subtitle">
-            Operational, business intelligence, and coordination agents supervising enterprise operations.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Operational, business intelligence, and coordination agents supervising enterprise operations.
+        </p>
         <div className="page-actions">
           <Link
             to="/workflows"
@@ -235,7 +230,7 @@ export const AgentsPage: React.FC = () => {
 
             <div style={{ background: '#f8fafc', borderRadius: 'var(--radius-md)', padding: '16px', marginBottom: '20px', border: '1px solid #e2e8f0' }}>
               <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600, marginBottom: '6px' }}>
-                Operational Layer
+                Agent Layer
               </div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a', textTransform: 'capitalize' }}>
                 {selectedAgent.layer} Layer

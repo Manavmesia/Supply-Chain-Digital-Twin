@@ -147,14 +147,9 @@ export const InventoryPage: React.FC = () => {
   return (
     <div className="page-container animate-fade-in">
       <div className="page-header">
-        <div>
-          <h1 className="page-title">
-            Warehouse Inventory
-          </h1>
-          <p className="page-subtitle">
-            Stock levels across regional hubs with automated safety stock replenishment.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Stock levels across regional hubs with automated safety stock replenishment.
+        </p>
         <div className="page-actions">
           <button
             onClick={() => { setLoading(true); fetchInventory(false); }}

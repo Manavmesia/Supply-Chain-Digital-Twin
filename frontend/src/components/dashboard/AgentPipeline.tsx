@@ -72,25 +72,6 @@ export const AgentPipeline: React.FC<AgentPipelineProps> = ({
             </span>
           </div>
         </div>
-
-        <div style={{ display: 'flex', gap: '8px' }}>
-          {Object.entries(LAYER_CONFIG).map(([k, cfg]) => (
-            <span
-              key={k}
-              style={{
-                fontSize: '11px',
-                fontWeight: 500,
-                color: cfg.tagColor,
-                background: 'rgba(255, 255, 255, 0.03)',
-                border: '1px solid rgba(255, 255, 255, 0.06)',
-                padding: '3px 8px',
-                borderRadius: '4px',
-              }}
-            >
-              {cfg.label}
-            </span>
-          ))}
-        </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

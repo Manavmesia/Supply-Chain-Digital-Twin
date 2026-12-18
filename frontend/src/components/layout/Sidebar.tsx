@@ -26,11 +26,7 @@ const NAV_ITEMS = [
   { path: '/reports',       label: 'Reports',         icon: FileText },
 ];
 
-interface SidebarProps {
-  systemOnline: boolean;
-}
-
-export const Sidebar: React.FC<SidebarProps> = ({ systemOnline }) => {
+export const Sidebar: React.FC = () => {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
 
@@ -49,8 +45,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ systemOnline }) => {
         </div>
         {!collapsed && (
           <div className="sidebar-logo-text">
-            <span className="sidebar-logo-title">Atelier Twin</span>
-            <span className="sidebar-logo-sub">Enterprise Fashion Platform</span>
+            <span className="sidebar-logo-title">Supply Chain Twin</span>
+            <span className="sidebar-logo-sub">Enterprise Operations Platform</span>
           </div>
         )}
         <button
@@ -89,23 +85,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ systemOnline }) => {
         })}
       </nav>
 
-      {/* Clean System Status in Footer */}
-      {!collapsed && (
-        <div className="sidebar-footer">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--text-xs)', color: 'var(--c-text-muted)', padding: '0 var(--space-2)' }}>
-            <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: systemOnline ? 'var(--c-success)' : 'var(--c-danger)',
-                display: 'inline-block',
-              }}
-            />
-            <span>{systemOnline ? 'Telemetry Active' : 'Connecting...'}</span>
-          </div>
-        </div>
-      )}
     </aside>
   );
 };

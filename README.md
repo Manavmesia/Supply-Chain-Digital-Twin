@@ -16,6 +16,7 @@
 ## Table of Contents
 
 - [Overview & Capabilities](#overview--capabilities)
+- [Application Screenshots](#application-screenshots)
 - [System Architecture](#system-architecture)
 - [18-Agent Catalogue](#18-agent-catalogue)
 - [System Requirements](#system-requirements)
@@ -44,6 +45,30 @@ The **AI Supply Chain Digital Twin** is an autonomous multi-agent simulation and
 * **Decentralized Multi-Agent Consensus:** Employs an agent negotiation protocol and shared blackboard memory to reconcile conflicting domain goals (e.g., Sustainability vs. Expedited Air Freight vs. Gross Margins).
 * **Human-in-the-Loop Governance:** Enforces strict executive threshold policies (e.g., CEO approval sign-off for orders exceeding $50,000 or significant CapEx exceptions).
 * **What-If Scenario Simulation:** Simulates extreme stress scenarios (e.g., 2.5× demand surges, 100% lot quarantines) without contaminating production databases.
+
+---
+
+## Application Screenshots
+
+### Digital Twin Overview (Dashboard)
+Real-time KPIs (`Orders`, `Revenue`, `Fill Rate`, `Agents`, `Suppliers`, `Stock Alerts`, `Availability`, `SKU Locations`), fulfillment pipeline breakdown by status, warehouse inventory distribution, and recent commercial orders.
+
+![Digital Twin Overview](screenshots/Screenshot%202026-12-18%20at%2012.44.38%E2%80%AFPM.png)
+
+### Customer Orders
+Order management table with status and priority filters, order values, approval status, and direct access to each order's 18-agent decision audit trail and shipment tracking.
+
+![Customer Orders](screenshots/Screenshot%202026-12-18%20at%2012.45.11%E2%80%AFPM.png)
+
+### Incident Control Tower
+Live telemetry and exception stream tracking operational signals, automated mitigations, exception filtering, and incident reporting.
+
+![Incident Control Tower](screenshots/Screenshot%202026-12-18%20at%2012.48.16%E2%80%AFPM.png)
+
+### Warehouse Inventory
+Multi-warehouse SKU stock levels (`Available`, `Reserved`, `Net Available`, `Safety Stock`), low-stock filtering, autonomous stock scanning, and replenishment receiving.
+
+![Warehouse Inventory](screenshots/Screenshot%202026-12-18%20at%2012.49.36%E2%80%AFPM.png)
 
 ---
 

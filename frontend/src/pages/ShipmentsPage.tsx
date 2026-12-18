@@ -209,12 +209,9 @@ export const ShipmentsPage: React.FC = () => {
     <div className="page-container animate-fade-in">
       {/* Header */}
       <div className="page-header">
-        <div>
-          <h1 className="page-title">Logistics & Shipments</h1>
-          <p className="page-subtitle">
-            Multi-modal freight tracking, transit status, and carrier waypoint monitoring.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Multi-modal freight tracking, transit status, and carrier waypoint monitoring.
+        </p>
         <div className="page-actions">
           <button onClick={() => loadData()} className="btn-secondary">
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

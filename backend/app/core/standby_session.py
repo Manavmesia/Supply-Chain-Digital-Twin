@@ -290,8 +290,12 @@ def create_standby_session(
             for cid in param_uuids:
                 if cid in STANDBY_CUSTOMERS:
                     return _scalar(StandbyCustomer(customer_id=cid))
+            if param_uuids:
+                return _scalar(None)
             if customer_id:
-                return _scalar(StandbyCustomer(customer_id=customer_id))
+                if str(customer_id) in STANDBY_CUSTOMERS:
+                    return _scalar(StandbyCustomer(customer_id=customer_id))
+                return _scalar(None)
             return _scalar(cust)
 
         if "from transportation_routes" in q or "transportation_routes." in q:
@@ -599,15 +603,8 @@ def create_standby_session(
             for pid, (pname, psku, pprice) in STANDBY_PRODUCT_DATA.items():
                 if str(pid).lower() in q:
                     return _scalar(StandbyProduct(pid, pname, psku, pprice))
-            if items:
-                for it in items:
-                    pid_str = str(it.get("product_id", "")).lower()
-                    if pid_str in param_uuids or pid_str in q:
-                        try:
-                            uid = uuid.UUID(pid_str)
-                            return _scalar(StandbyProduct(uid))
-                        except Exception:
-                            pass
+            if param_uuids:
+                return _scalar(None)
             return _scalar(StandbyProduct())
 
         return _scalar(None)

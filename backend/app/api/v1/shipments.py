@@ -92,7 +92,7 @@ async def list_shipments(
             query = query.where(Shipment.freight_mode == freight_mode)
             count_query = count_query.where(Shipment.freight_mode == freight_mode)
 
-        query = query.order_by(Shipment.created_at.desc()).offset(skip).limit(limit)
+        query = query.order_by(Shipment.created_at.desc()).limit(skip + limit)
         res = await session.execute(query)
         shipments = res.scalars().all()
         cnt = (await session.execute(count_query)).scalar() or 0
@@ -152,7 +152,7 @@ async def list_shipments(
         except Exception:
             pass
 
-        return {"items": items[skip : skip + limit] if skip > 0 else items[:limit], "total": cnt, "skip": skip, "limit": limit}
+        return {"items": items[skip : skip + limit], "total": cnt, "skip": skip, "limit": limit}
     except Exception as exc:
         logger.warning("DB query failed in list_shipments, falling back to SQLite persistence", error=str(exc))
         items, total = persistence.list_shipments(
@@ -201,7 +201,7 @@ async def get_shipment(shipment_id: str) -> dict[str, Any]:
 async def create_shipment(
     payload: CreateShipmentRequest,
     session: AsyncSession = Depends(get_db_session),
-    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
+    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Dispatch a new shipment across the supply chain network."""
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -254,7 +254,7 @@ async def create_shipment(
 async def update_status(
     shipment_id: str,
     payload: UpdateShipmentStatusRequest,
-    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
+    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Update shipment waypoint or trigger autonomous delay remediation."""
     existing = persistence.get_shipment(shipment_id)
@@ -299,7 +299,7 @@ async def update_status(
 async def reroute_freight(
     shipment_id: str,
     payload: RerouteShipmentRequest,
-    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
+    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Reroute freight mode (e.g., from delayed ocean/road to expedited air cargo)."""
     existing = persistence.get_shipment(shipment_id)

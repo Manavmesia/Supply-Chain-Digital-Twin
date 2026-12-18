@@ -113,29 +113,32 @@ class OrderManagementAgent(BaseAgent):
             quantity = int(item["quantity"])
 
             product = None
+            db_product_queried = False
             if session is not None:
                 try:
                     r = await session.execute(
                         select(Product).where(Product.product_id == product_id)
                     )
                     product = r.scalar_one_or_none()
+                    db_product_queried = True
                 except Exception as exc:
                     self._log.warning("DB unavailable for product lookup, using catalog product", error=str(exc))
                     product = None
 
-            if product is None:
+            if product is None and not db_product_queried:
                 cat_info = _PRODUCT_CATALOG.get(product_id)
                 str_cat = _PRODUCT_STR_CATALOG.get(str(product_id))
-                p_name = item.get("product_name") or (cat_info[0] if cat_info else (str_cat[0] if str_cat else "Industrial Sensor Module"))
-                p_sku = item.get("sku") or (cat_info[1] if cat_info else (str_cat[1] if str_cat else "ELEC-001"))
-                p_price = Decimal(str(item.get("unit_price") or (cat_info[2] if cat_info else (str_cat[2] if str_cat else "150.00"))))
-                product = Product(
-                    product_id=product_id,
-                    name=p_name,
-                    sku=p_sku,
-                    unit_price=p_price,
-                    active=True,
-                )
+                if cat_info or str_cat or item.get("product_name"):
+                    p_name = item.get("product_name") or (cat_info[0] if cat_info else str_cat[0])
+                    p_sku = item.get("sku") or (cat_info[1] if cat_info else str_cat[1])
+                    p_price = Decimal(str(item.get("unit_price") or (cat_info[2] if cat_info else str_cat[2])))
+                    product = Product(
+                        product_id=product_id,
+                        name=p_name,
+                        sku=p_sku,
+                        unit_price=p_price,
+                        active=True,
+                    )
 
             if product is None:
                 return self._reject(state, f"Product {product_id} not found")

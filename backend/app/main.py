@@ -17,12 +17,13 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1 import analytics as analytics_router
 from app.api.v1 import auth as auth_router
+from app.api.v1.auth import require_authenticated_role
 from app.api.v1 import events as events_router
 from app.api.v1 import inventory as inventory_router
 from app.api.v1 import orders as orders_router
@@ -198,17 +199,19 @@ async def global_exception_handler(request: Request, exc: Exception):
 
 # ── Register routers ─────────────────────────────────────────────────────────
 
+_AUTH_DEPS = [Depends(require_authenticated_role("admin", "operator", "analyst", "viewer"))]
+
 app.include_router(auth_router.router,       prefix=settings.API_V1_STR)
-app.include_router(workflows_router.router,  prefix=settings.API_V1_STR)
-app.include_router(orders_router.router,     prefix=settings.API_V1_STR)
-app.include_router(shipments_router.router,  prefix=settings.API_V1_STR)
-app.include_router(procurement_router.router,prefix=settings.API_V1_STR)
-app.include_router(reports_router.router,    prefix=settings.API_V1_STR)
-app.include_router(analytics_router.router,  prefix=settings.API_V1_STR)
-app.include_router(inventory_router.router,  prefix=settings.API_V1_STR)
-app.include_router(suppliers_router.router,  prefix=settings.API_V1_STR)
-app.include_router(events_router.router,     prefix=settings.API_V1_STR)
-app.include_router(simulate_router.router,   prefix=settings.API_V1_STR)
+app.include_router(workflows_router.router,  prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(orders_router.router,     prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(shipments_router.router,  prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(procurement_router.router,prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(reports_router.router,    prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(analytics_router.router,  prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(inventory_router.router,  prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(suppliers_router.router,  prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(events_router.router,     prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
+app.include_router(simulate_router.router,   prefix=settings.API_V1_STR, dependencies=_AUTH_DEPS)
 
 
 # ── Health endpoint ───────────────────────────────────────────────────────────

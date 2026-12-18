@@ -95,12 +95,9 @@ export const DashboardPage: React.FC = () => {
     <div className="page-container animate-fade-in">
       {/* Header */}
       <div className="page-header">
-        <div>
-          <h1 className="page-title">Digital Twin Overview</h1>
-          <p className="page-subtitle">
-            Real-time fulfillment metrics, warehouse inventory distribution, and commercial operations.
-          </p>
-        </div>
+        <p className="page-subtitle">
+          Real-time fulfillment metrics, warehouse inventory distribution, and commercial operations.
+        </p>
         <div className="page-actions">
           <button
             onClick={() => { setIsUpdating(true); fetchDashboardData(false); }}

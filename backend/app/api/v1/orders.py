@@ -71,7 +71,7 @@ async def list_orders(
             query = query.where(Order.priority == priority)
             count_query = count_query.where(Order.priority == priority)
 
-        query = query.order_by(Order.created_at.desc()).offset(skip).limit(limit)
+        query = query.order_by(Order.created_at.desc()).limit(skip + limit)
 
         result = await session.execute(query)
         orders = result.scalars().all()
@@ -115,7 +115,7 @@ async def list_orders(
             pass
 
         return {
-            "items": items[skip : skip + limit] if skip > 0 else items[:limit],
+            "items": items[skip : skip + limit],
             "total": total,
             "skip": skip,
             "limit": limit,
@@ -329,30 +329,103 @@ async def create_commercial_order(
     payload: CreateCommercialOrderPayload,
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_db_session),
-    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
+    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Create a real commercial customer order, run LangGraph 18-agent autonomous fulfillment, and dispatch shipment."""
-    cust_id_str = str(payload.customer_id)
-    cust_name = "Enterprise Client"
-    for c in BASELINE_CUSTOMERS:
-        if c[0] == cust_id_str:
-            cust_name = c[1]
-            break
+    from app.models.product import Product as ProductModel
 
-    # Calculate item totals and lookup product names
+    cust_id_str = str(payload.customer_id)
+    cust_name: str | None = None
+    cust_active = True
+
+    persisted_cust = persistence.get_customer(cust_id_str)
+    if persisted_cust:
+        cust_name = persisted_cust["name"]
+        cust_active = bool(persisted_cust.get("is_active", 1))
+    else:
+        for c in BASELINE_CUSTOMERS:
+            if c[0] == cust_id_str:
+                cust_name = c[1]
+                break
+
+    if cust_name is None:
+        try:
+            cust_res = await session.execute(
+                select(Customer).where(Customer.customer_id == _safe_uuid(cust_id_str))
+            )
+            db_cust = cust_res.scalar_one_or_none()
+            if db_cust is not None:
+                cust_name = db_cust.name
+                cust_active = bool(db_cust.is_active)
+        except Exception:
+            try:
+                await session.rollback()
+            except Exception:
+                pass
+
+    if cust_name is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Customer '{cust_id_str}' not found",
+        )
+    if not cust_active:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"Customer '{cust_id_str}' is inactive",
+        )
+
+    # Calculate item totals and validate product catalog
     order_items_records = []
     total_val = 0.0
     for it in payload.items:
         pid_str = str(it.product_id)
-        pname = "Enterprise Component"
-        sku = "SKU-001"
-        uprice = 150.0
-        for p in BASELINE_PRODUCTS:
-            if p[0] == pid_str:
-                sku = p[1]
-                pname = p[2]
-                uprice = float(p[5])
-                break
+        pname: str | None = None
+        sku: str | None = None
+        uprice: float | None = None
+        prod_active = True
+
+        persisted_prod = persistence.get_product(pid_str)
+        if persisted_prod:
+            sku = persisted_prod["sku"]
+            pname = persisted_prod["name"]
+            uprice = float(persisted_prod["unit_price"])
+            prod_active = bool(persisted_prod.get("active", 1))
+        else:
+            for p in BASELINE_PRODUCTS:
+                if p[0] == pid_str:
+                    sku = p[1]
+                    pname = p[2]
+                    uprice = float(p[5])
+                    break
+
+        if pname is None:
+            try:
+                prod_res = await session.execute(
+                    select(ProductModel).where(ProductModel.product_id == _safe_uuid(pid_str))
+                )
+                db_prod = prod_res.scalar_one_or_none()
+                if db_prod is not None:
+                    sku = db_prod.sku
+                    pname = db_prod.name
+                    uprice = float(db_prod.unit_price)
+                    prod_active = bool(db_prod.active)
+            except Exception:
+                try:
+                    await session.rollback()
+                except Exception:
+                    pass
+
+        if pname is None or sku is None or uprice is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Product '{pid_str}' not found",
+            )
+        if not prod_active:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Product '{pid_str}' is inactive",
+            )
+
         ltotal = round(uprice * it.quantity, 2)
         total_val += ltotal
         order_items_records.append({
@@ -469,7 +542,7 @@ async def create_commercial_order(
 async def update_order_status_endpoint(
     order_id: str,
     payload: UpdateOrderStatusPayload,
-    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "viewer"])),
+    current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Manually or programmatically transition commercial order status."""
     existing = persistence.get_order(order_id)

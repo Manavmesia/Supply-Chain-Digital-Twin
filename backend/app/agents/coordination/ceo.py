@@ -54,6 +54,15 @@ class CEOAgent(BaseAgent):
             wf_st = state.get("workflow_status") if state.get("workflow_status") in {"escalated", "failed"} else "completed"
             req_h = bool(state.get("requires_human_approval"))
             exec_dec = state.get("executive_decision") or {}
+            finance_state = state.get("finance") or {}
+            finance_denied = finance_state.get("approval_status") == "denied"
+            blackboard = state.get("blackboard") or {}
+            non_qa_contested = [
+                topic for topic, entries in blackboard.items()
+                if topic != "quality"
+                and isinstance(entries, list)
+                and any(e.get("status") == "contested" for e in entries if e.get("status") != "superseded")
+            ]
 
             # If human executive approval has already been granted, complete the sign-off
             if exec_dec.get("approved") and exec_dec.get("approval_tier") == "human_executive":
@@ -89,8 +98,11 @@ class CEOAgent(BaseAgent):
                     workflow_status="escalated",
                     rationale=f"CEO executive escalation: Capital tier order of ${total_amount:,.2f} for {cust_name} flagged for executive board sign-off.",
                 )
-            elif (wf_st == "escalated" or req_h) and not (
-                state.get("planning", {}).get("remanufacture_required") and "ADS-07" in (state.get("active_agents") or [])
+            elif (wf_st == "escalated" or req_h or finance_denied or bool(non_qa_contested)) and not (
+                state.get("planning", {}).get("remanufacture_required")
+                and "ADS-07" in (state.get("active_agents") or [])
+                and not finance_denied
+                and not non_qa_contested
             ):
                 return CEODecisionSchema(
                     approved=False,
@@ -116,6 +128,7 @@ class CEOAgent(BaseAgent):
                     rationale=f"CEO autonomous sign-off: Order {order.get('order_id')} (${total_amount:,.2f}) for {cust_name} verified across inventory, risk ({risk_score:.1f}), and carrier dispatch.",
                 )
 
+        finance_state = state.get("finance") or {}
         ceo_context = {
             "order_id": order.get("order_id"),
             "total_amount": str(total_amount),
@@ -124,12 +137,13 @@ class CEOAgent(BaseAgent):
             "error_count": len(errors),
             "requires_human_approval": bool(state.get("requires_human_approval")),
             "workflow_status": state.get("workflow_status"),
+            "finance_approval_status": finance_state.get("approval_status"),
         }
         ceo_rules = [
             "If executive_decision in state has approved True and approval_tier 'human_executive': approved must be True, approval_tier must be 'human_executive', requires_human_approval must be False, workflow_status must be 'completed'.",
             "If risk_score > 85.0: approved must be False, approval_tier must be 'risk_denied', workflow_status must be 'failed'.",
             "If errors exist and priority is not 'critical': approved must be False, approval_tier must be 'error_denied', workflow_status must be 'failed'.",
-            "If total_amount >= 500000.00: approved must be False, approval_tier must be 'human_required', requires_human_approval must be True, workflow_status must be 'escalated'.",
+            "If total_amount >= 500000.00 or finance_approval_status == 'denied': approved must be False, approval_tier must be 'human_required', requires_human_approval must be True, workflow_status must be 'escalated'.",
             "If total_amount >= 10000.00: approved must be True, approval_tier must be 'finance_review', workflow_status must be 'completed'.",
             "Otherwise: approved must be True, approval_tier must be 'auto', workflow_status must be 'completed'.",
             "Rationale must clearly justify the approval tier based on order value, risk, and error constraints.",
