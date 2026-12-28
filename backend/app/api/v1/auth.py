@@ -207,35 +207,10 @@ async def get_current_user(token: Annotated[str, Depends(oauth2_scheme)]) -> dic
 async def get_optional_current_user(
     token: Annotated[str | None, Depends(oauth2_scheme_optional)] = None,
 ) -> dict[str, Any] | None:
-    """Extract authenticated user if token is present, else None."""
+    """Return None without a token. A token that is present must be valid."""
     if not token:
         return None
-    try:
-        payload = _decode_token(token)
-        username: str | None = payload.get("sub")
-        if username:
-            user = get_user_record(username)
-            if user and bool(user.get("is_active", 1)):
-                return user
-    except Exception:
-        return None
-    return None
-
-
-def require_roles(*roles: str) -> Callable:
-    """Dependency factory checking that the authenticated user possesses an allowed role."""
-    async def role_checker(
-        current_user: Annotated[dict[str, Any], Depends(get_current_user)],
-    ) -> dict[str, Any]:
-        user_role = current_user.get("role")
-        if user_role not in roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Operation requires one of the following roles: {list(roles)}. Current role: '{user_role}'",
-            )
-        return current_user
-
-    return role_checker
+    return await get_current_user(token)
 
 
 def require_authenticated_role(*roles: str | list[str]) -> Callable:
@@ -243,6 +218,7 @@ def require_authenticated_role(*roles: str | list[str]) -> Callable:
     Dependency factory enforcing authentication and role membership.
     In production: strictly requires a valid Bearer token.
     In development without a token: falls back to dev admin user.
+    An invalid or expired token is rejected with 401 in every environment.
     If a token is provided (even in dev): strictly checks that its role is in `roles`.
     """
     allowed_roles: set[str] = set()

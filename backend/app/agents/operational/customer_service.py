@@ -15,12 +15,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import structlog
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.base_agent import BaseAgent, safe_uuid
 from app.graph.state import SupplyChainState
-from app.models.customer import Customer
 from app.models.support_ticket import SupportTicket
 
 logger = structlog.get_logger(__name__)

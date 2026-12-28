@@ -64,6 +64,9 @@ class SustainabilityAgent(BaseAgent):
         now = datetime.now(timezone.utc)
 
         freight_mode = str(shipment_state.get("freight_mode") or "road").lower()
+        # Shipments and routes say "ocean"; the database enum says "sea".
+        if freight_mode == "ocean":
+            freight_mode = "sea"
         if freight_mode not in _CO2_FACTORS:
             freight_mode = "road"
 
@@ -201,7 +204,7 @@ class SustainabilityAgent(BaseAgent):
             llm_sus_dec.rationale or (
                 f"CO2 emissions: {co2_kg} kg via {freight_mode} freight. "
                 f"Sustainability score: {score}/100."
-                + (f" Green alternative available." if green_alternative else "")
+                + (" Green alternative available." if green_alternative else "")
             ),
             score_payload,
             source=sus_src,

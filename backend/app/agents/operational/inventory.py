@@ -19,10 +19,9 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.base_agent import BaseAgent, safe_uuid
-from app.core.ai_optimization import calculate_dynamic_safety_stock, calculate_optimal_reorder_quantity
+from app.core.ai_optimization import calculate_optimal_reorder_quantity
 from app.graph.state import SupplyChainState
 from app.models.inventory import Inventory
-from app.models.warehouse import Warehouse
 
 logger = structlog.get_logger(__name__)
 
@@ -203,7 +202,7 @@ class InventoryAgent(BaseAgent):
                             "po_id": po_id,
                             "product_id": pid_str,
                             "product_name": prod_info[0],
-                            "product_sku": prod_info[1],
+                            "sku": prod_info[1],
                             "supplier_id": str(uuid.uuid4()),
                             "supplier_name": "Apex Global Logistics & Supplies",
                             "warehouse_id": wh_str,

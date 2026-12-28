@@ -13,7 +13,7 @@ from typing import Any
 
 import structlog
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.orders import summarize_orders

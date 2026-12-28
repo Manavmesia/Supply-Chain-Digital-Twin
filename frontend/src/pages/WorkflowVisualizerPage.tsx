@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Layers,
@@ -24,6 +24,9 @@ export const WorkflowVisualizerPage: React.FC = () => {
   const [simScenario, setSimScenario] = useState('demand_spike');
   const [simRunning, setSimRunning] = useState(false);
   const [simResult, setSimResult] = useState<SimulationResult | null>(null);
+  const simPollRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+
+  useEffect(() => () => clearInterval(simPollRef.current), []);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -62,6 +65,7 @@ export const WorkflowVisualizerPage: React.FC = () => {
           setSimRunning(false);
         }
       }, 700);
+      simPollRef.current = poll;
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Unknown error';
       alert(`Simulation failed: ${msg}`);
@@ -190,7 +194,7 @@ export const WorkflowVisualizerPage: React.FC = () => {
 
             <div style={{ display: 'flex', gap: '14px', alignItems: 'center', flexWrap: 'wrap' }}>
               <select
-                value={simScenario}
+                aria-label="Simulation scenario" value={simScenario}
                 onChange={(e) => setSimScenario(e.target.value)}
                 style={{
                   padding: '8px 12px',
@@ -252,14 +256,14 @@ export const WorkflowVisualizerPage: React.FC = () => {
                     padding: '2px 8px',
                     borderRadius: '10px',
                     background: simResult.status === 'completed' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)',
-                    color: simResult.status === 'completed' ? '#059669' : '#ef4444',
+                    color: simResult.status === 'completed' ? '#046c4e' : '#ef4444',
                   }}
                 >
                   {simResult.status}
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '12px', marginBottom: '16px' }}>
                 <div style={{ background: 'var(--c-bg-subtle)', padding: '12px', borderRadius: '8px' }}>
                   <span style={{ fontSize: '11px', color: 'var(--c-text-muted)' }}>Agents Executed</span>
                   <div style={{ fontSize: '18px', fontWeight: 700, marginTop: '2px' }}>{simResult.agents_executed || simResult.trace?.length || 0}</div>
@@ -303,7 +307,7 @@ export const WorkflowVisualizerPage: React.FC = () => {
                           </span>
                           <span>{t.agent_name}</span>
                         </div>
-                        <span style={{ fontFamily: 'var(--font-mono)', color: '#059669', fontWeight: 600 }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', color: '#046c4e', fontWeight: 600 }}>
                           {t.duration_ms}ms
                         </span>
                       </div>

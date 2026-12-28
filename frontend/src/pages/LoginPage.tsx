@@ -8,8 +8,8 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState(import.meta.env.DEV ? 'admin' : '');
+  const [password, setPassword] = useState(import.meta.env.DEV ? 'admin123' : '');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -76,7 +76,7 @@ export const LoginPage: React.FC = () => {
           <h1 style={{ fontSize: '22px', fontWeight: 700, color: '#0f172a', margin: '0 0 6px 0' }}>
             Supply Chain Digital Twin
           </h1>
-          <p style={{ fontSize: '14px', color: '#64748b', margin: 0 }}>
+          <p style={{ fontSize: '14px', color: '#586374', margin: 0 }}>
             Sign in to access control tower and operations
           </p>
         </div>
@@ -105,7 +105,7 @@ export const LoginPage: React.FC = () => {
               Username
             </label>
             <div style={{ position: 'relative' }}>
-              <User size={18} style={{ position: 'absolute', left: '12px', top: '12px', color: '#94a3b8' }} />
+              <User size={18} style={{ position: 'absolute', left: '12px', top: '12px', color: '#64748b' }} />
               <input
                 type="text"
                 required
@@ -130,7 +130,7 @@ export const LoginPage: React.FC = () => {
               Password
             </label>
             <div style={{ position: 'relative' }}>
-              <Lock size={18} style={{ position: 'absolute', left: '12px', top: '12px', color: '#94a3b8' }} />
+              <Lock size={18} style={{ position: 'absolute', left: '12px', top: '12px', color: '#64748b' }} />
               <input
                 type="password"
                 required
@@ -175,39 +175,41 @@ export const LoginPage: React.FC = () => {
           </button>
         </form>
 
-        {/* Quick select presets for dev/testing */}
-        <div style={{ marginTop: '28px', borderTop: '1px solid #f1f5f9', paddingTop: '20px' }}>
-          <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, marginBottom: '10px' }}>
-            Quick Credentials (Demo / Testing):
+        {/* Demo accounts exist only on a development server */}
+        {import.meta.env.DEV && (
+          <div style={{ marginTop: '28px', borderTop: '1px solid #f1f5f9', paddingTop: '20px' }}>
+            <div style={{ fontSize: '12px', color: '#586374', fontWeight: 600, marginBottom: '10px' }}>
+              Quick Credentials (Demo / Testing):
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+              {[
+                { label: 'Admin', user: 'admin', pass: 'admin123' },
+                { label: 'Operator', user: 'operator', pass: 'operator123' },
+                { label: 'Analyst', user: 'analyst', pass: 'analyst123' },
+                { label: 'Viewer', user: 'viewer', pass: 'viewer123' },
+              ].map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => handleSelectPreset(p.user, p.pass)}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    border: '1px solid #e2e8f0',
+                    background: '#f8fafc',
+                    color: '#334155',
+                    fontSize: '12px',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <strong>{p.label}:</strong> {p.user}
+                </button>
+              ))}
+            </div>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
-            {[
-              { label: 'Admin', user: 'admin', pass: 'admin123' },
-              { label: 'Operator', user: 'operator', pass: 'operator123' },
-              { label: 'Analyst', user: 'analyst', pass: 'analyst123' },
-              { label: 'Viewer', user: 'viewer', pass: 'viewer123' },
-            ].map((p) => (
-              <button
-                key={p.label}
-                type="button"
-                onClick={() => handleSelectPreset(p.user, p.pass)}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid #e2e8f0',
-                  background: '#f8fafc',
-                  color: '#334155',
-                  fontSize: '12px',
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                }}
-              >
-                <strong>{p.label}:</strong> {p.user}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

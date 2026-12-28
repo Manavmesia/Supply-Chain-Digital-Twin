@@ -11,12 +11,13 @@ import {
   ArrowDownLeft,
 } from 'lucide-react';
 import { formatCurrency, CATALOG_PRODUCTS } from '../utils/formatters';
+import { useEscapeKey } from '../utils/a11y';
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
   in_transit: { label: 'In Transit', bg: '#eff6ff', text: '#2563eb', border: '#bfdbfe' },
-  received:   { label: 'Received', bg: '#ecfdf5', text: '#059669', border: '#a7f3d0' },
-  draft:      { label: 'Draft', bg: '#f8fafc', text: '#64748b', border: '#e2e8f0' },
-  cancelled:  { label: 'Cancelled', bg: '#fef2f2', text: '#dc2626', border: '#fecaca' },
+  received:   { label: 'Received', bg: '#ecfdf5', text: '#046c4e', border: '#a7f3d0' },
+  draft:      { label: 'Draft', bg: '#f8fafc', text: '#586374', border: '#e2e8f0' },
+  cancelled:  { label: 'Cancelled', bg: '#fef2f2', text: '#c81e1e', border: '#fecaca' },
 };
 
 export const ProcurementPage: React.FC = () => {
@@ -169,6 +170,8 @@ export const ProcurementPage: React.FC = () => {
     return true;
   });
 
+  useEscapeKey(showCreateModal, () => setShowCreateModal(false));
+
   return (
     <div className="page-container animate-fade-in">
       {/* Header */}
@@ -215,7 +218,7 @@ export const ProcurementPage: React.FC = () => {
 
         <div className="stat-card">
           <div className="stat-label">RECEIVED</div>
-          <div className="stat-value" style={{ color: '#059669' }}>
+          <div className="stat-value" style={{ color: '#046c4e' }}>
             {stats?.received_count ?? 0}
           </div>
           <div className="stat-sub">Added to warehouse inventory</div>
@@ -239,7 +242,7 @@ export const ProcurementPage: React.FC = () => {
           </h2>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 'var(--space-4)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 'var(--space-4)' }}>
           {suppliers.map((s) => {
             const riskColor = s.risk_tier === 'low' ? 'var(--c-success)' : s.risk_tier === 'medium' ? 'var(--c-warning)' : 'var(--c-danger)';
             const riskBg = s.risk_tier === 'low' ? 'var(--c-success-bg)' : s.risk_tier === 'medium' ? 'var(--c-warning-bg)' : 'var(--c-danger-bg)';
@@ -399,7 +402,7 @@ export const ProcurementPage: React.FC = () => {
                             background: '#ecfdf5',
                             border: '1px solid #a7f3d0',
                             borderRadius: '4px',
-                            color: '#059669',
+                            color: '#046c4e',
                             fontWeight: 600,
                             cursor: 'pointer',
                             fontSize: '11px',
@@ -409,7 +412,7 @@ export const ProcurementPage: React.FC = () => {
                           {receivingId === po.po_id ? 'Receiving...' : 'Receive'}
                         </button>
                       ) : (
-                        <span style={{ color: '#94a3b8', fontSize: '11px' }}>Received</span>
+                        <span style={{ color: '#64748b', fontSize: '11px' }}>Received</span>
                       )}
                     </td>
                   </tr>
@@ -418,7 +421,7 @@ export const ProcurementPage: React.FC = () => {
 
               {filteredOrders.length === 0 && (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '36px', color: '#586374' }}>
                     No purchase orders match current filters.
                   </td>
                 </tr>
@@ -443,8 +446,8 @@ export const ProcurementPage: React.FC = () => {
             </h2>
             <form onSubmit={handleCreatePoSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Supplier</label>
-                <select
+                <label htmlFor="procurement-field-1" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Supplier</label>
+                <select id="procurement-field-1"
                   value={selectedSupplierId}
                   onChange={(e) => setSelectedSupplierId(e.target.value)}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -461,8 +464,8 @@ export const ProcurementPage: React.FC = () => {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Component / Product</label>
-                <select
+                <label htmlFor="procurement-field-2" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Component / Product</label>
+                <select id="procurement-field-2"
                   value={selectedProductId}
                   onChange={(e) => setSelectedProductId(e.target.value)}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -476,8 +479,8 @@ export const ProcurementPage: React.FC = () => {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Destination Hub</label>
-                <select
+                <label htmlFor="procurement-field-3" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Destination Hub</label>
+                <select id="procurement-field-3"
                   value={selectedWarehouseId}
                   onChange={(e) => setSelectedWarehouseId(e.target.value)}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -491,8 +494,8 @@ export const ProcurementPage: React.FC = () => {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Units to Procure</label>
-                  <input
+                  <label htmlFor="procurement-field-4" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Units to Procure</label>
+                  <input id="procurement-field-4"
                     type="number"
                     value={poQty}
                     onChange={(e) => setPoQty(Math.max(1, parseInt(e.target.value) || 1))}
@@ -501,8 +504,8 @@ export const ProcurementPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Unit Contract Cost ($)</label>
-                  <input
+                  <label htmlFor="procurement-field-5" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Unit Contract Cost ($)</label>
+                  <input id="procurement-field-5"
                     type="number"
                     step="0.01"
                     value={poUnitCost}
@@ -515,7 +518,7 @@ export const ProcurementPage: React.FC = () => {
 
               <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '12px', color: '#475569' }}>Total PO Financial Commitment:</span>
-                <span style={{ fontSize: '16px', fontWeight: 700, color: '#059669' }}>{formatCurrency(poQty * poUnitCost)}</span>
+                <span style={{ fontSize: '16px', fontWeight: 700, color: '#046c4e' }}>{formatCurrency(poQty * poUnitCost)}</span>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px' }}>
@@ -530,7 +533,7 @@ export const ProcurementPage: React.FC = () => {
                   type="submit"
                   disabled={submittingPo}
                   className="btn-primary"
-                  style={{ background: '#059669' }}
+                  style={{ background: '#046c4e' }}
                 >
                   {submittingPo ? 'Issuing...' : 'Issue & Dispatch'}
                 </button>

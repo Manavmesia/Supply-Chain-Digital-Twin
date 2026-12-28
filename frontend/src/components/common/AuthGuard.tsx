@@ -14,7 +14,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children, allowedRoles }) 
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', background: '#f8fafc' }}>
-        <div style={{ fontSize: '14px', color: '#64748b' }}>Authenticating session...</div>
+        <div style={{ fontSize: '14px', color: '#586374' }}>Authenticating session...</div>
       </div>
     );
   }
@@ -27,7 +27,7 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({ children, allowedRoles }) 
     return (
       <div style={{ padding: '2rem', textAlign: 'center' }}>
         <h2 style={{ color: '#ef4444' }}>Access Denied</h2>
-        <p style={{ color: '#64748b' }}>Your current role ({user.role}) does not have permission to view this resource.</p>
+        <p style={{ color: '#586374' }}>Your current role ({user.role}) does not have permission to view this resource.</p>
       </div>
     );
   }

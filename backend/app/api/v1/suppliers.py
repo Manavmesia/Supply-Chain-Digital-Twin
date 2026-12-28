@@ -8,7 +8,6 @@ GET /api/v1/suppliers/{id}       — supplier detail + recent POs
 
 from __future__ import annotations
 
-import uuid
 from decimal import Decimal
 from typing import Any
 

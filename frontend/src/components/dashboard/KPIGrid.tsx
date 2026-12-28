@@ -61,7 +61,7 @@ const KPICard: React.FC<KPICardProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: isAlert ? '#dc2626' : 'var(--c-text-secondary)',
+          color: isAlert ? '#c81e1e' : 'var(--c-text-secondary)',
         }}
       >
         {icon}
@@ -155,7 +155,7 @@ interface KPIGridProps {
 export const KPIGrid: React.FC<KPIGridProps> = ({ kpis, loading }) => {
   if (loading || !kpis) {
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', marginBottom: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px', marginBottom: '24px' }}>
         {Array.from({ length: 8 }).map((_, i) => (
           <div key={i} style={{ height: '114px', background: 'var(--c-bg-card)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--c-border)' }} />
         ))}
@@ -226,7 +226,7 @@ export const KPIGrid: React.FC<KPIGridProps> = ({ kpis, loading }) => {
   ];
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '16px', marginBottom: '24px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px', marginBottom: '24px' }}>
       {cards.map((card) => (
         <KPICard key={card.label} {...card} />
       ))}

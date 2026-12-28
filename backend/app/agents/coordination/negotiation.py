@@ -14,8 +14,6 @@ Responsibilities (from AIS-16 & BACKLOG EP-30 US-132-136):
 
 from __future__ import annotations
 
-import uuid
-from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
@@ -88,9 +86,6 @@ class NegotiationAgent(BaseAgent):
         po = pos[0]
         unit_cost = Decimal(str(po.get("unit_cost", "0.00")))
         order_qty = int(po.get("quantity", 1))
-        supplier_name = supplier_state.get("purchase_orders", [{}])[0].get(
-            "supplier_id", "Unknown Supplier"
-        )
 
         # Get reliability from the SupplierUpdated event payload if available
         # (stored as part of supplier_state or looked up from event history)

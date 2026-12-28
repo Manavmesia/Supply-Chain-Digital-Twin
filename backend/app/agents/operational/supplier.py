@@ -138,10 +138,10 @@ class SupplierAgent(BaseAgent):
                 }
                 await self._publish(state, "SupplierUnavailable", no_supplier_payload)
                 event_history = self._append_event(
-                    state, "SupplierUnavailable", no_supplier_payload
+                    event_history, "SupplierUnavailable", no_supplier_payload
                 )
                 decisions = self._record_decision(
-                    state, "supplier_unavailable",
+                    decisions, "supplier_unavailable",
                     f"No active supplier found for product {product_id}",
                     no_supplier_payload,
                 )

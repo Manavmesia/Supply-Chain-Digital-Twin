@@ -12,11 +12,14 @@ import json
 import os
 import sqlite3
 import uuid
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import structlog
+
+from app.core.config import settings
 
 logger = structlog.get_logger(__name__)
 
@@ -28,10 +31,24 @@ STORAGE_DIR = Path(
 DB_PATH = STORAGE_DIR / "digital_twin.db"
 
 
+# Set while a what-if simulation runs, so agents leave business records untouched.
+DRY_RUN: ContextVar[bool] = ContextVar("persistence_dry_run", default=False)
+
+
+class _Connection(sqlite3.Connection):
+    """Commit or roll back like sqlite3, then also close when the `with` block ends."""
+
+    def __exit__(self, *exc_info: Any) -> bool:
+        try:
+            return super().__exit__(*exc_info)
+        finally:
+            self.close()
+
+
 def _get_connection() -> sqlite3.Connection:
     """Acquire a thread-safe connection to the SQLite persistent database."""
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), timeout=15.0)
+    conn = sqlite3.connect(str(DB_PATH), timeout=15.0, factory=_Connection)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL;")
     conn.execute("PRAGMA synchronous = NORMAL;")
@@ -248,13 +265,20 @@ def init_db() -> None:
                 order_id TEXT PRIMARY KEY,
                 fulfilled_at TEXT
             );
+
+            CREATE INDEX IF NOT EXISTS idx_orders_workflow_id ON orders (workflow_id);
+            CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON order_items (order_id);
+            CREATE INDEX IF NOT EXISTS idx_shipments_order_id ON shipments (order_id);
             """
         )
 
         now_iso = datetime.now(timezone.utc).isoformat()
 
-        # Seed users if empty
-        if conn.execute("SELECT COUNT(*) as count FROM users").fetchone()["count"] == 0:
+        # Demo accounts have published passwords, so only development gets them.
+        if (
+            settings.ENVIRONMENT.lower() == "development"
+            and conn.execute("SELECT COUNT(*) as count FROM users").fetchone()["count"] == 0
+        ):
             import hashlib
             def _h(pwd: str) -> str:
                 salt = b"\x10\x20\x30\x40\x50\x60\x70\x80\x90\xa0\xb0\xc0\xd0\xe0\xf0\x00"
@@ -564,39 +588,6 @@ def get_inventory_for_product(product_id: str) -> list[dict[str, Any]]:
         return [dict(r) for r in rows]
 
 
-def get_inventory_for_warehouse(warehouse_id: str) -> list[dict[str, Any]]:
-    """Fetch live inventory records for a specific warehouse."""
-    with _get_connection() as conn:
-        rows = conn.execute(
-            """
-            SELECT 
-                i.inventory_id,
-                i.product_id,
-                COALESCE(p.name, 'Product') as product_name,
-                COALESCE(p.sku, 'SKU') as sku,
-                i.warehouse_id,
-                COALESCE(w.name, 'Warehouse') as warehouse_name,
-                COALESCE(w.city, '') as warehouse_city,
-                i.available_qty,
-                i.reserved_qty,
-                (i.available_qty - i.reserved_qty) as net_available,
-                i.safety_stock,
-                i.reorder_point,
-                CASE
-                    WHEN (i.available_qty - i.reserved_qty) <= 0 THEN 'critical'
-                    WHEN (i.available_qty - i.reserved_qty) < i.safety_stock THEN 'low'
-                    ELSE 'ok'
-                END as status
-            FROM inventory i
-            LEFT JOIN products p ON i.product_id = p.product_id
-            LEFT JOIN warehouses w ON i.warehouse_id = w.warehouse_id
-            WHERE i.warehouse_id = ?
-            """,
-            (warehouse_id,),
-        ).fetchall()
-        return [dict(r) for r in rows]
-
-
 def reserve_inventory_units(
     product_id: str,
     quantity: int,
@@ -604,7 +595,7 @@ def reserve_inventory_units(
     conn: sqlite3.Connection | None = None,
 ) -> bool:
     """Reserve required units in live inventory table when an order is placed."""
-    if int(quantity) <= 0:
+    if DRY_RUN.get() or int(quantity) <= 0:
         return False
     now_iso = datetime.now(timezone.utc).isoformat()
     if conn is not None:
@@ -1164,35 +1155,6 @@ def get_event(event_id: str) -> dict[str, Any] | None:
 
 # ── Orders Persistence ─────────────────────────────────────────────────────────
 
-def save_order(order: dict[str, Any]) -> None:
-    """Save an order record to the persistent database."""
-    now_iso = datetime.now(timezone.utc).isoformat()
-    ord_id = str(order.get("order_id") or uuid.uuid4())
-    cust_id = str(order.get("customer_id") or uuid.uuid4())
-    cust_name = str(order.get("customer_name") or "Enterprise Client")
-    status_val = str(order.get("status") or "pending")
-    priority_val = str(order.get("priority") or "standard")
-    total_val = str(order.get("total_amount") or "0.00")
-    curr_val = str(order.get("currency") or "USD")
-    wf_id = order.get("workflow_id")
-    created_at_val = str(order.get("created_at") or now_iso)
-
-    with _get_connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO orders (
-                order_id, customer_id, customer_name, status, priority,
-                total_amount, currency, workflow_id, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(order_id) DO UPDATE SET
-                status = excluded.status,
-                priority = excluded.priority,
-                total_amount = excluded.total_amount
-            """,
-            (ord_id, cust_id, cust_name, status_val, priority_val, total_val, curr_val, wf_id, created_at_val),
-        )
-
-
 def get_order(order_id: str) -> dict[str, Any] | None:
     """Retrieve full order detail including line items from persistent storage."""
     with _get_connection() as conn:
@@ -1415,6 +1377,8 @@ def get_dashboard_metrics() -> dict[str, Any]:
 
 def save_report(report_dict: dict[str, Any]) -> None:
     """Save or update an immutable executive report record in SQLite."""
+    if DRY_RUN.get():
+        return
     with _get_connection() as conn:
         conn.execute(
             """
@@ -1504,6 +1468,8 @@ def get_report(report_id: str) -> dict[str, Any] | None:
 
 def save_purchase_order(po_dict: dict[str, Any]) -> None:
     """Save or update an autonomous inbound replenishment Purchase Order."""
+    if DRY_RUN.get():
+        return
     now_iso = datetime.now(timezone.utc).isoformat()
     raw_sname = str(po_dict.get("supplier_name", "Primary Supplier"))
     if "Mock" in raw_sname:
@@ -1992,13 +1958,6 @@ def save_user(user_dict: dict[str, Any]) -> None:
         )
 
 
-def list_users() -> list[dict[str, Any]]:
-    """List all users from persistent storage."""
-    with _get_connection() as conn:
-        rows = conn.execute("SELECT username, role, full_name, is_active FROM users ORDER BY username").fetchall()
-        return [dict(r) for r in rows]
-
-
 def get_customer(customer_id: str) -> dict[str, Any] | None:
     """Retrieve a customer record by ID from persistent storage."""
     with _get_connection() as conn:
@@ -2017,6 +1976,3 @@ def get_product(product_id: str) -> dict[str, Any] | None:
             (product_id,),
         ).fetchone()
         return dict(row) if row else None
-
-
-

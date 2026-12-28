@@ -11,7 +11,6 @@ Responsibilities (from AIS-04 spec):
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 
 import structlog

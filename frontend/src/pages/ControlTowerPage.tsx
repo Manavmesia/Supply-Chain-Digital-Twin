@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { formatTimeAgo } from '../utils/formatters';
 import { BusinessDataView } from '../components/common/BusinessDataView';
+import { keyboardButton, useEscapeKey } from '../utils/a11y';
 
 const EXCEPTION_TYPES = [
   'DeliveryDelayed',
@@ -207,6 +208,8 @@ export const ControlTowerPage: React.FC = () => {
 
   const exceptionCount = activeExceptions.length;
 
+  useEscapeKey(showDeclareModal, () => setShowDeclareModal(false));
+
   return (
     <div className="page-container animate-fade-in">
       {/* Header */}
@@ -234,7 +237,7 @@ export const ControlTowerPage: React.FC = () => {
           <button
             onClick={() => setShowDeclareModal(true)}
             className="btn-primary"
-            style={{ background: '#dc2626' }}
+            style={{ background: '#c81e1e' }}
           >
             <Plus className="w-4 h-4" />
             Report Incident
@@ -261,13 +264,13 @@ export const ControlTowerPage: React.FC = () => {
 
         <div
           className="stat-card"
-          onClick={() => {
+          {...keyboardButton} onClick={() => {
             setFilterExceptionsOnly((prev) => !prev);
             if (!filterExceptionsOnly) setSelectedType('all');
           }}
           style={{
             cursor: 'pointer',
-            border: filterExceptionsOnly ? '2px solid #dc2626' : undefined,
+            border: filterExceptionsOnly ? '2px solid #c81e1e' : undefined,
             background: filterExceptionsOnly ? '#fef2f2' : undefined,
             transition: 'all 0.15s ease',
           }}
@@ -279,8 +282,8 @@ export const ControlTowerPage: React.FC = () => {
               <span
                 style={{
                   fontSize: '10px',
-                  background: filterExceptionsOnly ? '#dc2626' : '#fee2e2',
-                  color: filterExceptionsOnly ? '#ffffff' : '#dc2626',
+                  background: filterExceptionsOnly ? '#c81e1e' : '#fee2e2',
+                  color: filterExceptionsOnly ? '#ffffff' : '#c81e1e',
                   padding: '1px 6px',
                   borderRadius: '4px',
                   fontWeight: 700,
@@ -290,7 +293,7 @@ export const ControlTowerPage: React.FC = () => {
               </span>
             )}
           </div>
-          <div className="stat-value" style={{ color: exceptionCount > 0 ? '#dc2626' : '#059669' }}>
+          <div className="stat-value" style={{ color: exceptionCount > 0 ? '#c81e1e' : '#046c4e' }}>
             {loading ? '—' : exceptionCount}
           </div>
           <div className="stat-sub">{exceptionCount > 0 ? 'Requires attention' : 'All lanes nominal'}</div>
@@ -298,7 +301,7 @@ export const ControlTowerPage: React.FC = () => {
 
         <div className="stat-card">
           <div className="stat-label">AUTOMATED MITIGATIONS</div>
-          <div className="stat-value" style={{ color: '#059669' }}>
+          <div className="stat-value" style={{ color: '#046c4e' }}>
             {loading ? '—' : remediatedExceptions.length}
           </div>
           <div className="stat-sub">Resolved</div>
@@ -307,7 +310,7 @@ export const ControlTowerPage: React.FC = () => {
         <div className="stat-card">
           <div className="stat-label">SUPERVISED NODES</div>
           <div className="stat-value" style={{ color: '#2563eb' }}>
-            {loading ? '—' : reportingNodes.length || 4}
+            {loading ? '—' : reportingNodes.length}
           </div>
           <div className="stat-sub">Active sources</div>
         </div>
@@ -435,7 +438,7 @@ export const ControlTowerPage: React.FC = () => {
                   if (!filterExceptionsOnly) setSelectedType('all');
                 }}
                 className={`filter-pill ${filterExceptionsOnly ? 'active' : ''}`}
-                style={filterExceptionsOnly ? { background: '#dc2626', color: '#ffffff', borderColor: '#dc2626' } : { borderColor: activeExceptions.length > 0 ? '#fca5a5' : '#e2e8f0', color: activeExceptions.length > 0 ? '#b91c1c' : '#475569', fontWeight: 600 }}
+                style={filterExceptionsOnly ? { background: '#c81e1e', color: '#ffffff', borderColor: '#c81e1e' } : { borderColor: activeExceptions.length > 0 ? '#fca5a5' : '#e2e8f0', color: activeExceptions.length > 0 ? '#b91c1c' : '#475569', fontWeight: 600 }}
               >
                 Exceptions ({activeExceptions.length > 0 ? `${activeExceptions.length} active` : `${remediatedExceptions.length} remediated`})
               </button>
@@ -487,10 +490,10 @@ export const ControlTowerPage: React.FC = () => {
               >
                 <div
                   style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
-                  onClick={() => setExpandedId(isExpanded ? null : ev.event_id)}
+                  {...keyboardButton} onClick={() => setExpandedId(isExpanded ? null : ev.event_id)}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <div style={{ color: isException ? '#d97706' : '#2563eb' }}>
+                    <div style={{ color: isException ? '#a34a08' : '#2563eb' }}>
                       {isException ? <AlertTriangle className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
                     </div>
                     <div>
@@ -499,7 +502,7 @@ export const ControlTowerPage: React.FC = () => {
                           {isException ? info.title : ev.event_type}
                         </span>
                         {isException && (
-                          <span style={{ fontSize: '10px', background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                          <span style={{ fontSize: '10px', background: '#fef3c7', color: '#a34a08', border: '1px solid #fde68a', padding: '1px 6px', borderRadius: '4px', fontWeight: 600 }}>
                             {ev.event_type}
                           </span>
                         )}
@@ -512,7 +515,7 @@ export const ControlTowerPage: React.FC = () => {
                           {info.details}
                         </div>
                       )}
-                      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px', fontFamily: 'monospace' }}>
+                      <div style={{ fontSize: '11px', color: '#586374', marginTop: '2px', fontFamily: 'monospace' }}>
                         ID: {ev.event_id}
                       </div>
                     </div>
@@ -521,11 +524,11 @@ export const ControlTowerPage: React.FC = () => {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                     {isException ? (
                       RESOLVED_STATUSES.includes(ev.status?.toLowerCase() || '') ? (
-                        <span style={{ fontSize: '11px', color: '#059669', background: '#ecfdf5', padding: '3px 10px', borderRadius: '9999px', border: '1px solid #a7f3d0', fontWeight: 600 }}>
+                        <span style={{ fontSize: '11px', color: '#046c4e', background: '#ecfdf5', padding: '3px 10px', borderRadius: '9999px', border: '1px solid #a7f3d0', fontWeight: 600 }}>
                           Remediation Complete
                         </span>
                       ) : (
-                        <span style={{ fontSize: '11px', color: '#dc2626', background: '#fef2f2', padding: '3px 10px', borderRadius: '9999px', border: '1px solid #fecaca', fontWeight: 600 }}>
+                        <span style={{ fontSize: '11px', color: '#c81e1e', background: '#fef2f2', padding: '3px 10px', borderRadius: '9999px', border: '1px solid #fecaca', fontWeight: 600 }}>
                           Mitigation In Progress
                         </span>
                       )
@@ -534,7 +537,7 @@ export const ControlTowerPage: React.FC = () => {
                         Telemetry Recorded
                       </span>
                     )}
-                    <span style={{ fontSize: '11px', color: '#64748b', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ fontSize: '11px', color: '#586374', display: 'flex', alignItems: 'center', gap: '4px' }}>
                       <Clock className="w-3 h-3 text-slate-400" />
                       {formatTimeAgo(ev.timestamp)}
                     </span>
@@ -562,7 +565,7 @@ export const ControlTowerPage: React.FC = () => {
           })}
 
           {filteredEvents.length === 0 && !loading && (
-            <div style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+            <div style={{ textAlign: 'center', padding: '36px', color: '#586374' }}>
               No incidents or exceptions match current search criteria.
             </div>
           )}
@@ -582,14 +585,14 @@ export const ControlTowerPage: React.FC = () => {
             <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 8px 0', color: '#0f172a' }}>
               Declare Exception
             </h2>
-            <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 16px 0' }}>
+            <p style={{ fontSize: '12px', color: '#586374', margin: '0 0 16px 0' }}>
               Broadcast an operational incident for automated agent remediation.
             </p>
 
             <form onSubmit={handleDeclareSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Exception Category</label>
-                <select
+                <label htmlFor="controltower-field-1" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Exception Category</label>
+                <select id="controltower-field-1"
                   value={formType}
                   onChange={(e) => setFormType(e.target.value)}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -602,8 +605,8 @@ export const ControlTowerPage: React.FC = () => {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Reporting Sensor / Telemetry Source</label>
-                <input
+                <label htmlFor="controltower-field-2" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Reporting Sensor / Telemetry Source</label>
+                <input id="controltower-field-2"
                   type="text"
                   value={formSource}
                   onChange={(e) => setFormSource(e.target.value)}
@@ -612,8 +615,8 @@ export const ControlTowerPage: React.FC = () => {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Affected Facility / Checkpoint</label>
-                <input
+                <label htmlFor="controltower-field-3" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Affected Facility / Checkpoint</label>
+                <input id="controltower-field-3"
                   type="text"
                   value={formLocation}
                   onChange={(e) => setFormLocation(e.target.value)}
@@ -623,8 +626,8 @@ export const ControlTowerPage: React.FC = () => {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Incident Description & Impact</label>
-                <textarea
+                <label htmlFor="controltower-field-4" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Incident Description & Impact</label>
+                <textarea id="controltower-field-4"
                   rows={3}
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
@@ -645,7 +648,7 @@ export const ControlTowerPage: React.FC = () => {
                   type="submit"
                   disabled={submitting}
                   className="btn-primary"
-                  style={{ background: '#dc2626' }}
+                  style={{ background: '#c81e1e' }}
                 >
                   {submitting ? 'Broadcasting...' : 'Broadcast Exception'}
                 </button>

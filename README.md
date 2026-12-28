@@ -312,6 +312,27 @@ The platform includes built-in role-based access control (RBAC) supporting PBKDF
 | **`analyst`** | `analyst123` | **`analyst`** | Access to run scans, view analytics, inspect decision traces, and view audit reports |
 | **`viewer`** | `viewer123` | **`viewer`** | Read-only access to dashboard metrics and order status |
 
+These accounts exist only when `ENVIRONMENT=development`, where requests without a token are also treated as `admin`. Never expose a development server to a network. A token that is invalid or expired is always rejected.
+
+## Production Deployment
+
+Set `ENVIRONMENT=production`, a random `SECRET_KEY` of at least 32 characters and `ALLOWED_ORIGINS` (a JSON list containing the frontend's URL). A fresh production install has no users, so create the first one:
+
+```bash
+cd backend && python -m scripts.create_user <username> --role admin
+# or, in a container: docker exec -it <backend-container> python -m scripts.create_user <username> --role admin
+```
+
+A database that was used before this rule existed may still hold the demo accounts (`admin`, `operator`, `analyst`, `viewer`) with their published passwords. Run the command above for each of those names to set a new password.
+
+Build the frontend image with the API address:
+
+```bash
+docker build --target prod --build-arg VITE_API_URL=https://api.your-domain -t digital-twin-frontend frontend
+```
+
+Accounts and business records live in `backend/.storage`, so mount that directory on a persistent volume. TLS is expected to terminate in front of both containers.
+
 ---
 
 ## Database Migrations & Data Seeding

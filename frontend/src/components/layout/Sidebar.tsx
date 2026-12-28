@@ -28,11 +28,11 @@ const NAV_ITEMS = [
 
 export const Sidebar: React.FC = () => {
   const location = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => window.matchMedia('(max-width: 1024px)').matches);
 
   return (
     <aside
-      className="sidebar"
+      className={`sidebar${collapsed ? ' is-collapsed' : ''}`}
       style={{
         width: collapsed ? '68px' : '248px',
         transition: 'width 0.22s cubic-bezier(0.16, 1, 0.3, 1)',

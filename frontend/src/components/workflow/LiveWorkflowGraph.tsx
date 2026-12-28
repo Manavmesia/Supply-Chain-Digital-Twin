@@ -10,6 +10,7 @@ import { workflowApi, ordersApi } from '../../services/api';
 import type { WorkflowStatus, AgentTrace, BlackboardEntry, WorkflowSummary } from '../../types';
 import { CATALOG_PRODUCTS } from '../../utils/formatters';
 import { BusinessDataView } from '../common/BusinessDataView';
+import { keyboardButton } from '../../utils/a11y';
 
 interface LiveWorkflowGraphProps {
   initialWorkflowId?: string;
@@ -61,8 +62,11 @@ const AGENT_META: Record<string, { name: string; layer: 'operational' | 'busines
 const LAYER_COLORS = {
   operational: { bg: 'rgba(37,99,235,0.08)', border: '#2563eb', text: '#2563eb', label: 'Operational Layer' },
   business: { bg: 'rgba(124,58,237,0.08)', border: '#7c3aed', text: '#7c3aed', label: 'Business Intelligence' },
-  coordination: { bg: 'rgba(16,185,129,0.08)', border: '#059669', text: '#059669', label: 'Consensus & Governance' },
+  coordination: { bg: 'rgba(16,185,129,0.08)', border: '#046c4e', text: '#046c4e', label: 'Consensus & Governance' },
 };
+
+// A run in one of these states changes only if a person acts on it.
+const SETTLED_STATUSES = ['completed', 'failed', 'escalated'];
 
 const BASELINE_CUSTOMERS = [
   { id: '50000000-0000-0000-0000-000000000001', name: 'Siemens Global Automations' },
@@ -96,6 +100,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const isMountedRef = useRef(true);
   const userSelectedRef = useRef<boolean>(false);
+  const isSettled = status?.workflow_id === workflowId && SETTLED_STATUSES.includes(status.workflow_status);
 
   // Load execution config (delay) on mount
   useEffect(() => {
@@ -142,11 +147,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
           }
         }
 
-        if (statusRes.workflow_status === 'completed' || statusRes.workflow_status === 'failed') {
-          setIsExecuting(false);
-        } else {
-          setIsExecuting(true);
-        }
+        setIsExecuting(!SETTLED_STATUSES.includes(statusRes.workflow_status));
       }
     } catch {
       // Keep existing
@@ -172,10 +173,12 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
           setSelectedAgentCode(tr[tr.length - 1].agent_code);
         }
       }
-      setIsExecuting(statusRes.workflow_status !== 'completed' && statusRes.workflow_status !== 'failed');
+      setIsExecuting(!SETTLED_STATUSES.includes(statusRes.workflow_status));
     }).catch(() => {});
 
     if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+
+    if (isSettled) return () => { cancelled = true; };
 
     pollIntervalRef.current = setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -187,7 +190,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
       cancelled = true;
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
-  }, [workflowId, loadWorkflowData]);
+  }, [workflowId, loadWorkflowData, isSettled]);
 
   // Launch new visual workflow
   const handleStartWorkflow = async () => {
@@ -358,7 +361,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
           {/* Fine-tune slider */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginLeft: '6px' }}>
             <input
-              type="range"
+              aria-label="Execution delay in seconds" type="range"
               min="0"
               max="2.5"
               step="0.1"
@@ -375,7 +378,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
         {/* Workflow Launcher & Select */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <select
-            value={customerId}
+            aria-label="Customer" value={customerId}
             onChange={(e) => setCustomerId(e.target.value)}
             disabled={isExecuting}
             style={{
@@ -395,7 +398,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
           </select>
 
           <select
-            value={productId}
+            aria-label="Product" value={productId}
             onChange={(e) => setProductId(e.target.value)}
             disabled={isExecuting}
             style={{
@@ -418,7 +421,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
             type="number"
             min="1"
             max="1000"
-            value={quantity}
+            aria-label="Quantity" value={quantity}
             onChange={(e) => setQuantity(parseInt(e.target.value) || 1)}
             disabled={isExecuting}
             style={{
@@ -434,7 +437,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
 
           {recentWorkflows.length > 0 && (
             <select
-              value={workflowId}
+              aria-label="Past workflow" value={workflowId}
               onChange={(e) => {
                 setWorkflowId(e.target.value);
                 if (onWorkflowSelect) onWorkflowSelect(e.target.value);
@@ -527,7 +530,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                     : 'var(--c-bg-subtle)',
                 color:
                   status?.workflow_status === 'completed'
-                    ? '#059669'
+                    ? '#046c4e'
                     : isExecuting
                     ? '#2563eb'
                     : 'var(--c-text-muted)',
@@ -577,7 +580,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
             style={{
               height: '100%',
               width: `${progressPct}%`,
-              background: 'linear-gradient(90deg, #2563eb, #10b981)',
+              background: 'linear-gradient(90deg, #2563eb, #046c4e)',
               borderRadius: '4px',
               transition: 'width 0.3s ease-in-out',
             }}
@@ -585,10 +588,10 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
         </div>
 
         {/* Executive Multi-Agent Consensus Summary Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginTop: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '12px', marginTop: '14px' }}>
           <div style={{ background: 'var(--c-bg-subtle)', border: '1px solid var(--c-border)', borderRadius: '8px', padding: '10px 14px' }}>
             <div style={{ fontSize: '11px', color: 'var(--c-text-muted)', fontWeight: 600 }}>FIRST-PASS ALIGNMENT</div>
-            <div style={{ fontSize: '18px', fontWeight: 700, color: '#059669', marginTop: '2px' }}>
+            <div style={{ fontSize: '18px', fontWeight: 700, color: '#046c4e', marginTop: '2px' }}>
               {singlePassAgents.length} Agents
             </div>
             <div style={{ fontSize: '11px', color: 'var(--c-text-secondary)', marginTop: '2px' }}>
@@ -617,7 +620,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
       </div>
 
       {/* Main Split Layout: Workflow DAG Grid (Left) + Agent Inspector (Right) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(500px, 1.8fr) 1.2fr', gap: '20px', alignItems: 'start' }}>
+      <div className="split-inspector">
         {/* Visual Workflow Graph */}
         <div
           style={{
@@ -742,7 +745,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                   borderRadius: '6px',
                   fontSize: '11px',
                   fontWeight: agentFilter === 'single' ? 700 : 500,
-                  background: agentFilter === 'single' ? '#059669' : 'var(--c-bg-subtle)',
+                  background: agentFilter === 'single' ? '#046c4e' : 'var(--c-bg-subtle)',
                   color: agentFilter === 'single' ? '#ffffff' : 'var(--c-text-secondary)',
                   border: '1px solid var(--c-border)',
                   cursor: 'pointer',
@@ -824,7 +827,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                 return (
                   <div key={code}>
                     <div
-                      onClick={() => {
+                      {...keyboardButton} onClick={() => {
                         userSelectedRef.current = true;
                         setAutoFollow(false);
                         setSelectedAgentCode(code);
@@ -872,7 +875,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                         {isRunning ? (
                           <Clock size={16} className="animate-spin" color="#2563eb" />
                         ) : isCompleted ? (
-                          <CheckCircle2 size={16} color="#059669" />
+                          <CheckCircle2 size={16} color="#046c4e" />
                         ) : (
                           meta.icon
                         )}
@@ -916,7 +919,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                                   executionCount > 1
                                     ? 'rgba(124,58,237,0.12)'
                                     : 'rgba(16,185,129,0.08)',
-                                color: executionCount > 1 ? '#7c3aed' : '#059669',
+                                color: executionCount > 1 ? '#7c3aed' : '#046c4e',
                                 border: `1px solid ${
                                   executionCount > 1
                                     ? 'rgba(124,58,237,0.3)'
@@ -956,7 +959,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                           </span>
                         ) : isCompleted ? (
                           <>
-                            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#059669' }}>
+                            <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#046c4e' }}>
                               {trace?.duration_ms ? `${trace.duration_ms}ms ✓` : 'Completed ✓'}
                             </span>
                             {executionCount > 1 && (
@@ -976,7 +979,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                     {/* Flow Arrow to next node */}
                     {idx < displayedAgents.length - 1 && (
                       <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 0' }}>
-                        <span style={{ color: isCompleted ? '#059669' : 'var(--c-border)', fontSize: '12px' }}>
+                        <span style={{ color: isCompleted ? '#046c4e' : 'var(--c-border)', fontSize: '12px' }}>
                           ↓
                         </span>
                       </div>
@@ -1092,7 +1095,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                     padding: '3px 8px',
                     borderRadius: '6px',
                     background: 'rgba(16,185,129,0.1)',
-                    color: '#059669',
+                    color: '#046c4e',
                     border: '1px solid rgba(16,185,129,0.25)',
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -1100,7 +1103,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                     fontWeight: 600,
                   }}
                 >
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', display: 'inline-block', animation: 'pulse 1.2s infinite' }} />
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#046c4e', display: 'inline-block', animation: 'pulse 1.2s infinite' }} />
                   Live Following
                 </span>
               )}
@@ -1113,7 +1116,7 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                     padding: '3px 8px',
                     borderRadius: '12px',
                     background: 'rgba(16,185,129,0.1)',
-                    color: '#059669',
+                    color: '#046c4e',
                     border: '1px solid rgba(16,185,129,0.3)',
                   }}
                 >
@@ -1194,8 +1197,8 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                 gap: '8px',
               }}
             >
-              <CheckCircle2 size={16} color="#059669" />
-              <span style={{ fontSize: '12px', color: '#059669', fontWeight: 600 }}>
+              <CheckCircle2 size={16} color="#046c4e" />
+              <span style={{ fontSize: '12px', color: '#046c4e', fontWeight: 600 }}>
                 Executed 1 Time: Optimal agreement reached on initial proposal without requiring renegotiation loops.
               </span>
             </div>
@@ -1362,10 +1365,10 @@ export const LiveWorkflowGraph: React.FC<LiveWorkflowGraphProps> = ({
                                           : 'rgba(245,158,11,0.1)',
                                       color:
                                         entry.status === 'accepted'
-                                          ? '#059669'
+                                          ? '#046c4e'
                                           : entry.status === 'contested'
                                           ? '#ef4444'
-                                          : '#d97706',
+                                          : '#a34a08',
                                     }}
                                   >
                                     {entry.status}

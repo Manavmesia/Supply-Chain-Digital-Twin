@@ -16,8 +16,8 @@ import {
 } from 'lucide-react';
 
 const STATUS_CONFIG: Record<string, { color: string; bg: string; border: string; label: string }> = {
-  ok:       { color: '#34d399', bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.2)', label: 'Normal' },
-  low:      { color: '#fbbf24', bg: 'rgba(245, 158, 11, 0.08)', border: 'rgba(245, 158, 11, 0.2)', label: 'Low Stock' },
+  ok:       { color: '#046c4e', bg: 'rgba(16, 185, 129, 0.08)', border: 'rgba(16, 185, 129, 0.2)', label: 'Normal' },
+  low:      { color: '#a34a08', bg: 'rgba(245, 158, 11, 0.08)', border: 'rgba(245, 158, 11, 0.2)', label: 'Low Stock' },
   critical: { color: '#f87171', bg: 'rgba(239, 68, 68, 0.08)', border: 'rgba(239, 68, 68, 0.2)', label: 'Critical' },
 };
 
@@ -171,7 +171,7 @@ export const InventoryPage: React.FC = () => {
             onClick={handleAutoHealAll}
             disabled={isScanning || isAutoHealing}
             className="btn-secondary"
-            style={{ color: '#059669', borderColor: '#a7f3d0', background: '#ecfdf5', fontWeight: 600 }}
+            style={{ color: '#046c4e', borderColor: '#a7f3d0', background: '#ecfdf5', fontWeight: 600 }}
           >
             <CheckCircle2 size={14} className="text-emerald-600" />
             Receive Stock
@@ -195,7 +195,7 @@ export const InventoryPage: React.FC = () => {
             </button>
             <button
               onClick={() => setScanMessage(null)}
-              style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '16px' }}
+              style={{ background: 'none', border: 'none', color: '#586374', cursor: 'pointer', fontSize: '16px' }}
               title="Dismiss"
             >
               &times;
@@ -257,7 +257,7 @@ export const InventoryPage: React.FC = () => {
             />
             Show low-stock SKUs only
           </label>
-          <span style={{ fontSize: '12px', color: '#64748b', padding: '2px 8px', background: '#f1f5f9', borderRadius: '9999px', fontWeight: 600 }}>
+          <span style={{ fontSize: '12px', color: '#586374', padding: '2px 8px', background: '#f1f5f9', borderRadius: '9999px', fontWeight: 600 }}>
             {filtered.length} records
           </span>
         </div>
@@ -289,7 +289,7 @@ export const InventoryPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="table-wrapper">
+          <div className="table-wrapper" role="region" aria-label="Inventory table" tabIndex={0}>
             <table>
               <thead>
                 <tr>
@@ -393,7 +393,7 @@ export const InventoryPage: React.FC = () => {
             <h3 style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a', margin: 0 }}>
               Inbound Replenishment
             </h3>
-            <p style={{ fontSize: '12px', color: '#64748b', margin: '3px 0 0 0' }}>
+            <p style={{ fontSize: '12px', color: '#586374', margin: '3px 0 0 0' }}>
               {replenishmentOrders.length > 0
                 ? `${replenishmentOrders.length} purchase order${replenishmentOrders.length > 1 ? 's' : ''} in transit.`
                 : 'All warehouses operating within safety buffers.'}

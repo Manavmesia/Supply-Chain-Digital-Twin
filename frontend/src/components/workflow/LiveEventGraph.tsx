@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { eventsApi, workflowApi } from '../../services/api';
 import type { EventRecord, EventRemediationStep } from '../../types';
+import { keyboardButton } from '../../utils/a11y';
 
 interface LiveEventGraphProps {
   initialEventId?: string;
@@ -248,7 +249,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <input
-              type="range"
+              aria-label="Execution delay in seconds" type="range"
               min="0"
               max="2.5"
               step="0.1"
@@ -266,7 +267,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {recentEvents.length > 0 && (
             <select
-              value={currentEvent?.event_id || ''}
+              aria-label="Past event" value={currentEvent?.event_id || ''}
               onChange={async (e) => {
                 const evId = e.target.value;
                 try {
@@ -309,7 +310,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
               borderRadius: '8px',
               fontSize: '13px',
               fontWeight: 600,
-              background: isExecuting ? 'var(--c-bg-subtle)' : 'linear-gradient(135deg, #ef4444, #dc2626)',
+              background: isExecuting ? 'var(--c-bg-subtle)' : 'linear-gradient(135deg, #ef4444, #c81e1e)',
               color: isExecuting ? 'var(--c-text-muted)' : '#ffffff',
               border: 'none',
               cursor: isExecuting ? 'not-allowed' : 'pointer',
@@ -332,13 +333,13 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
       </div>
 
       {/* Preset Selector Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '10px' }}>
         {PRESET_EVENTS.map((preset, idx) => {
           const isSelected = selectedPresetIndex === idx;
           return (
             <div
               key={preset.type}
-              onClick={() => setSelectedPresetIndex(idx)}
+              {...keyboardButton} onClick={() => setSelectedPresetIndex(idx)}
               style={{
                 background: isSelected ? 'rgba(37,99,235,0.06)' : 'var(--c-bg-card)',
                 border: isSelected ? '2px solid var(--c-brand-accent)' : '1px solid var(--c-border)',
@@ -368,7 +369,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
                       padding: '1px 6px',
                       borderRadius: '4px',
                       background: 'rgba(37,99,235,0.1)',
-                      color: 'var(--c-brand-accent)',
+                      color: 'var(--c-brand-hover)',
                       border: '1px solid rgba(37,99,235,0.2)',
                     }}
                   >
@@ -410,7 +411,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
                 padding: '3px 10px',
                 borderRadius: '12px',
                 background: currentEvent.status === 'remediated' ? 'rgba(16,185,129,0.1)' : 'rgba(37,99,235,0.1)',
-                color: currentEvent.status === 'remediated' ? '#059669' : '#2563eb',
+                color: currentEvent.status === 'remediated' ? '#046c4e' : '#1d4ed8',
                 border: `1px solid ${currentEvent.status === 'remediated' ? 'rgba(16,185,129,0.3)' : 'rgba(37,99,235,0.3)'}`,
                 textTransform: 'uppercase',
               }}
@@ -422,11 +423,8 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
 
         {/* Visual Remediation Flow Stages */}
         <div
+          className="event-flow"
           style={{
-            display: 'grid',
-            gridTemplateColumns: '1.2fr auto 1.5fr auto 1.5fr auto 1.2fr',
-            gap: '12px',
-            alignItems: 'center',
             background: 'var(--c-bg-subtle)',
             borderRadius: '10px',
             padding: '20px',
@@ -443,7 +441,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
               boxShadow: '0 2px 6px rgba(239,68,68,0.1)',
             }}
           >
-            <div style={{ fontSize: '10px', fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', marginBottom: '4px' }}>
+            <div style={{ fontSize: '10px', fontWeight: 700, color: '#c81e1e', textTransform: 'uppercase', marginBottom: '4px' }}>
               1. Event Ingested
             </div>
             <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--c-text-primary)' }}>
@@ -465,7 +463,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
 
             return (
               <div
-                onClick={() => setSelectedAgentCode(subCode)}
+                {...keyboardButton} onClick={() => setSelectedAgentCode(subCode)}
                 style={{
                   background: isSelected ? 'rgba(37,99,235,0.06)' : 'var(--c-bg-card)',
                   border: isSelected ? '2px solid var(--c-brand-accent)' : '1px solid var(--c-border)',
@@ -479,7 +477,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
                   <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--c-brand-accent)', textTransform: 'uppercase' }}>
                     2. Agent Invocated
                   </span>
-                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#059669', fontWeight: 600 }}>
+                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#046c4e', fontWeight: 600 }}>
                     {step?.duration_ms ? `${step.duration_ms}ms` : '✓'}
                   </span>
                 </div>
@@ -504,7 +502,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
 
             return (
               <div
-                onClick={() => setSelectedAgentCode(subCode)}
+                {...keyboardButton} onClick={() => setSelectedAgentCode(subCode)}
                 style={{
                   background: isSelected ? 'rgba(37,99,235,0.06)' : 'var(--c-bg-card)',
                   border: isSelected ? '2px solid var(--c-brand-accent)' : '1px solid var(--c-border)',
@@ -518,7 +516,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
                   <span style={{ fontSize: '10px', fontWeight: 700, color: 'var(--c-brand-accent)', textTransform: 'uppercase' }}>
                     3. Remediation Loop
                   </span>
-                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#059669', fontWeight: 600 }}>
+                  <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: '#046c4e', fontWeight: 600 }}>
                     {step?.duration_ms ? `${step.duration_ms}ms` : '✓'}
                   </span>
                 </div>
@@ -538,13 +536,13 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
           <div
             style={{
               background: 'var(--c-bg-card)',
-              border: '2px solid #10b981',
+              border: '2px solid #046c4e',
               borderRadius: '8px',
               padding: '14px',
               boxShadow: '0 2px 6px rgba(16,185,129,0.1)',
             }}
           >
-            <div style={{ fontSize: '10px', fontWeight: 700, color: '#059669', textTransform: 'uppercase', marginBottom: '4px' }}>
+            <div style={{ fontSize: '10px', fontWeight: 700, color: '#046c4e', textTransform: 'uppercase', marginBottom: '4px' }}>
               4. Twin Remediated
             </div>
             <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--c-text-primary)' }}>
@@ -570,7 +568,7 @@ export const LiveEventGraph: React.FC<LiveEventGraphProps> = ({
               lineHeight: 1.5,
             }}
           >
-            <strong style={{ color: '#059669' }}>Autonomous Remediation Summary: </strong>
+            <strong style={{ color: '#046c4e' }}>Autonomous Remediation Summary: </strong>
             {currentEvent.remediation_summary}
           </div>
         )}

@@ -4,14 +4,15 @@ import { reportsApi } from '../services/api';
 import type { Report } from '../types';
 import { formatReportId, formatWorkflowId } from '../utils/formatters';
 import { BusinessDataView } from '../components/common/BusinessDataView';
+import { keyboardButton } from '../utils/a11y';
 
 const STATUS_CONFIG: Record<string, { color: string; badge: string }> = {
-  ready:       { color: '#10b981', badge: 'badge-success' },
-  generated:   { color: '#10b981', badge: 'badge-success' },
+  ready:       { color: '#046c4e', badge: 'badge-success' },
+  generated:   { color: '#046c4e', badge: 'badge-success' },
   generating:  { color: '#3b82f6', badge: 'badge-info' },
-  pending:     { color: '#f59e0b', badge: 'badge-warning' },
+  pending:     { color: '#a34a08', badge: 'badge-warning' },
   failed:      { color: '#ef4444', badge: 'badge-danger' },
-  archived:    { color: '#64748b', badge: 'badge-muted' },
+  archived:    { color: '#586374', badge: 'badge-muted' },
 };
 
 export const ReportsPage: React.FC = () => {
@@ -137,7 +138,7 @@ export const ReportsPage: React.FC = () => {
                   <div
                     key={r.report_id}
                     className={`report-item ${isSelected ? 'selected' : ''}`}
-                    onClick={() => setSelected(isSelected ? null : r)}
+                    {...keyboardButton} onClick={() => setSelected(isSelected ? null : r)}
                     style={{
                       borderLeft: isSelected ? `4px solid ${sc.color}` : '4px solid var(--c-border)',
                       background: isSelected ? 'var(--c-brand-subtle)' : 'var(--c-bg-subtle)',
@@ -203,7 +204,7 @@ export const ReportsPage: React.FC = () => {
                       {selected.generated_by_agent}
                     </span>
                   )}
-                  <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '9999px', background: '#ecfdf5', color: '#059669', fontWeight: 600 }}>
+                  <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '9999px', background: '#ecfdf5', color: '#046c4e', fontWeight: 600 }}>
                     {selected.status}
                   </span>
                 </div>
@@ -212,7 +213,7 @@ export const ReportsPage: React.FC = () => {
               <div style={{ height: '1px', background: '#e2e8f0', margin: '16px 0' }} />
 
               <div style={{ marginBottom: '12px' }}>
-                <p style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>Report Code</p>
+                <p style={{ fontSize: '11px', fontWeight: 600, color: '#586374', textTransform: 'uppercase', marginBottom: '4px' }}>Report Code</p>
                 <code style={{ fontSize: '12px', fontFamily: 'monospace', padding: '2px 6px', background: '#f8fafc', borderRadius: '4px', border: '1px solid #e2e8f0', color: '#0f172a' }}>
                   {formatReportId(selected.report_id)}
                 </code>
@@ -220,7 +221,7 @@ export const ReportsPage: React.FC = () => {
 
               {selected.workflow_id && (
                 <div style={{ marginBottom: '12px' }}>
-                  <p style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>Audit Ref</p>
+                  <p style={{ fontSize: '11px', fontWeight: 600, color: '#586374', textTransform: 'uppercase', marginBottom: '4px' }}>Audit Ref</p>
                   <code style={{ fontSize: '12px', fontFamily: 'monospace', color: '#2563eb', padding: '2px 6px', background: '#eff6ff', borderRadius: '4px', border: '1px solid #bfdbfe' }}>
                     {formatWorkflowId(selected.workflow_id)}
                   </code>
@@ -229,7 +230,7 @@ export const ReportsPage: React.FC = () => {
 
               {selected.created_at && (
                 <div style={{ marginBottom: '12px' }}>
-                  <p style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>Generated At</p>
+                  <p style={{ fontSize: '11px', fontWeight: 600, color: '#586374', textTransform: 'uppercase', marginBottom: '4px' }}>Generated At</p>
                   <p style={{ fontSize: '13px', color: '#334155', margin: 0 }}>
                     {new Date(selected.created_at).toLocaleString('en-US', {
                       dateStyle: 'full', timeStyle: 'short',
@@ -240,7 +241,7 @@ export const ReportsPage: React.FC = () => {
 
               {selected.payload_summary && (
                 <div style={{ marginTop: '16px' }}>
-                  <p style={{ fontSize: '11px', fontWeight: 600, color: '#64748b', textTransform: 'uppercase', marginBottom: '8px' }}>Key Metrics</p>
+                  <p style={{ fontSize: '11px', fontWeight: 600, color: '#586374', textTransform: 'uppercase', marginBottom: '8px' }}>Key Metrics</p>
                   <div style={{ marginTop: '6px' }}>
                     <BusinessDataView data={selected.payload_summary} layout="grid" />
                   </div>

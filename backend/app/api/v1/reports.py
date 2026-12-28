@@ -10,7 +10,6 @@ GET /api/v1/reports/{report_id}
 
 from __future__ import annotations
 
-import uuid
 from typing import Any
 
 import structlog

@@ -30,7 +30,6 @@ from app.core.database import AsyncSessionLocal
 from app.core.execution_config import get_agent_delay, set_agent_delay
 from app.core.standby_session import create_standby_session, is_database_connected
 from app.events.dispatcher import dispatch_event
-from app.graph.state import SupplyChainState
 from app.graph.workflow import compile_workflow
 from app.schemas.order_request import (
     OrderWorkflowRequest,

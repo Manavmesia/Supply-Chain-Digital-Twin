@@ -158,6 +158,17 @@ class CEOAgent(BaseAgent):
             state=state,
         )
 
+        # The written rules are a floor for the model: it may be stricter, but it
+        # cannot approve what they deny or escalate.
+        policy = _fallback_ceo()
+        if (
+            policy.approval_tier == "human_executive"
+            or (not policy.approved and llm_ceo_dec.approved)
+            or (policy.workflow_status == "failed" and llm_ceo_dec.workflow_status != "failed")
+            or (policy.requires_human_approval and not llm_ceo_dec.requires_human_approval)
+        ):
+            llm_ceo_dec, ceo_src = policy, "rule_engine"
+
         approved = llm_ceo_dec.approved
         approval_tier = llm_ceo_dec.approval_tier
         requires_human_approval = llm_ceo_dec.requires_human_approval

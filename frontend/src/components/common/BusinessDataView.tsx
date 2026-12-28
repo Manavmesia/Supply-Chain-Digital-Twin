@@ -66,7 +66,7 @@ export const BusinessValue: React.FC<{ value: unknown; fieldKey?: string }> = ({
   const lowerKey = fieldKey.toLowerCase();
 
   if (value === null || value === undefined || value === '') {
-    return <span style={{ color: '#94a3b8', fontStyle: 'italic', fontSize: '0.85rem' }}>Not specified</span>;
+    return <span style={{ color: '#64748b', fontStyle: 'italic', fontSize: '0.85rem' }}>Not specified</span>;
   }
 
   // Boolean values
@@ -76,7 +76,7 @@ export const BusinessValue: React.FC<{ value: unknown; fieldKey?: string }> = ({
         <CheckCircle2 size={12} /> Yes / Handled
       </span>
     ) : (
-      <span className="badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', background: '#f1f5f9', color: '#64748b' }}>
+      <span className="badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', background: '#f1f5f9', color: '#586374' }}>
         <XCircle size={12} /> No / None
       </span>
     );
@@ -91,11 +91,11 @@ export const BusinessValue: React.FC<{ value: unknown; fieldKey?: string }> = ({
       return <strong style={{ color: '#0f172a' }}>{value.toLocaleString()}%</strong>;
     }
     if (lowerKey.includes('score')) {
-      const color = value >= 80 ? '#10b981' : value >= 50 ? '#f59e0b' : '#ef4444';
+      const color = value >= 80 ? '#046c4e' : value >= 50 ? '#a34a08' : '#ef4444';
       return <span style={{ color, fontWeight: 700 }}>{value.toLocaleString()} / 100</span>;
     }
     if (lowerKey.includes('hours') || lowerKey.includes('delay')) {
-      return <strong style={{ color: '#d97706' }}>{value} hrs</strong>;
+      return <strong style={{ color: '#a34a08' }}>{value} hrs</strong>;
     }
     if (lowerKey.includes('kg') || lowerKey.includes('co2')) {
       return <strong>{value.toLocaleString()} kg</strong>;
@@ -113,8 +113,8 @@ export const BusinessValue: React.FC<{ value: unknown; fieldKey?: string }> = ({
     // Check if it's an ID
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(value)) {
       if (lowerKey.includes('order')) return <span className="tag" style={{ color: '#2563eb' }}>{formatOrderId(value)}</span>;
-      if (lowerKey.includes('workflow')) return <span className="tag" style={{ color: '#8b5cf6' }}>{formatWorkflowId(value)}</span>;
-      if (lowerKey.includes('event')) return <span className="tag" style={{ color: '#10b981' }}>{formatEventId(value)}</span>;
+      if (lowerKey.includes('workflow')) return <span className="tag" style={{ color: '#7c3aed' }}>{formatWorkflowId(value)}</span>;
+      if (lowerKey.includes('event')) return <span className="tag" style={{ color: '#046c4e' }}>{formatEventId(value)}</span>;
       return <span className="tag" style={{ fontFamily: 'monospace' }}>#{value.slice(0, 8).toUpperCase()}</span>;
     }
 
@@ -135,7 +135,7 @@ export const BusinessValue: React.FC<{ value: unknown; fieldKey?: string }> = ({
   // Arrays
   if (Array.isArray(value)) {
     if (value.length === 0) {
-      return <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>None</span>;
+      return <span style={{ color: '#64748b', fontStyle: 'italic' }}>None</span>;
     }
 
     // Array of primitives
@@ -196,7 +196,7 @@ export const BusinessDataView: React.FC<BusinessDataViewProps> = ({
 }) => {
   if (!data || typeof data !== 'object') {
     return (
-      <div style={{ color: '#64748b', fontSize: '0.85rem', fontStyle: 'italic', padding: '0.5rem 0' }}>
+      <div style={{ color: '#586374', fontSize: '0.85rem', fontStyle: 'italic', padding: '0.5rem 0' }}>
         {emptyMessage}
       </div>
     );
@@ -208,7 +208,7 @@ export const BusinessDataView: React.FC<BusinessDataViewProps> = ({
 
   if (entries.length === 0) {
     return (
-      <div style={{ color: '#64748b', fontSize: '0.85rem', fontStyle: 'italic', padding: '0.5rem 0' }}>
+      <div style={{ color: '#586374', fontSize: '0.85rem', fontStyle: 'italic', padding: '0.5rem 0' }}>
         {emptyMessage}
       </div>
     );
@@ -226,7 +226,7 @@ export const BusinessDataView: React.FC<BusinessDataViewProps> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 180px), 1fr))',
             gap: '10px',
           }}
         >
@@ -244,7 +244,7 @@ export const BusinessDataView: React.FC<BusinessDataViewProps> = ({
                   boxShadow: '0 1px 2px rgba(0,0,0,0.02)',
                 }}
               >
-                <div style={{ fontSize: '0.72rem', color: '#64748b', fontWeight: 500, textTransform: 'capitalize', marginBottom: '4px' }}>
+                <div style={{ fontSize: '0.72rem', color: '#586374', fontWeight: 500, textTransform: 'capitalize', marginBottom: '4px' }}>
                   {humanizeKey(key)}
                 </div>
                 <div style={{ fontSize: '0.95rem' }}>
@@ -282,7 +282,7 @@ export const BusinessDataView: React.FC<BusinessDataViewProps> = ({
               gap: '8px',
             }}
           >
-            <span style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 500 }}>
+            <span style={{ fontSize: '0.78rem', color: '#586374', fontWeight: 500 }}>
               {humanizeKey(key)}
             </span>
             <div style={{ textAlign: typeof val === 'object' && val !== null ? 'left' : 'right', width: typeof val === 'object' && val !== null ? '100%' : 'auto' }}>
