@@ -97,8 +97,17 @@ async def list_shipments(
         shipments = res.scalars().all()
         cnt = (await session.execute(count_query)).scalar() or 0
 
+        # A workflow also records its own PostgreSQL copy of an order's shipment. Hide it
+        # when the order already has one, which is the record the actions below update.
+        tracked, _ = persistence.list_shipments(skip=0, limit=500)
+        tracked_ids = {str(safe_uuid(t["shipment_id"])) for t in tracked}
+        tracked_orders = {str(safe_uuid(t["order_id"])) for t in tracked if t.get("order_id")}
+
         items = []
         for s in shipments:
+            if str(s.shipment_id) not in tracked_ids and str(s.order_id) in tracked_orders:
+                cnt -= 1
+                continue
             route_str = s.route or ""
             origin = "Distribution Logistics Hub"
             destination = "Regional Customer Terminal"
@@ -137,9 +146,14 @@ async def list_shipments(
                 status_filter=shipment_status,
                 freight_mode=freight_mode,
             )
-            persisted_map = {pi["shipment_id"]: pi for pi in persisted_items}
+            # PostgreSQL stores "shp-..." IDs as derived UUIDs: match on that form
+            persisted_map = {str(safe_uuid(pi["shipment_id"])): pi for pi in persisted_items}
+            persisted_map.update({pi["shipment_id"]: pi for pi in persisted_items})
             for i in items:
                 if i["shipment_id"] in persisted_map:
+                    public_id = persisted_map[i["shipment_id"]]["shipment_id"]
+                    persisted_map[public_id] = persisted_map[i["shipment_id"]]
+                    i["shipment_id"] = public_id
                     i["status"] = persisted_map[i["shipment_id"]].get("status", i["status"])
                     if "current_location" in persisted_map[i["shipment_id"]]:
                         i["current_location"] = persisted_map[i["shipment_id"]]["current_location"]
@@ -188,10 +202,37 @@ async def get_shipment_stats() -> dict[str, Any]:
     }
 
 
-@router.get("/{shipment_id}", summary="Get detailed shipment telemetry")
-async def get_shipment(shipment_id: str) -> dict[str, Any]:
-    """Retrieve detailed shipment info including waypoint telemetry."""
+async def _load_shipment(shipment_id: str, session: AsyncSession) -> dict[str, Any] | None:
+    """Find a shipment, adopting one that so far exists only in PostgreSQL."""
     shipment = persistence.get_shipment(shipment_id)
+    if shipment:
+        return shipment
+    try:
+        row = await session.get(Shipment, uuid.UUID(shipment_id))
+    except Exception:  # not a UUID, or PostgreSQL is offline
+        return None
+    if row is None:
+        return None
+    persistence.save_shipment({
+        "shipment_id": shipment_id,
+        "order_id": row.order_id,
+        "warehouse_id": row.warehouse_id,
+        "carrier": row.carrier or "Global Intermodal Logistics",
+        "carrier_tracking_id": row.carrier_tracking_id,
+        "route": row.route or "Direct Route",
+        "freight_mode": row.freight_mode or "road",
+        "eta": row.eta.isoformat() if row.eta else None,
+        "status": row.status,
+        "delay_reason": row.delay_reason,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    })
+    return persistence.get_shipment(shipment_id)
+
+
+@router.get("/{shipment_id}", summary="Get detailed shipment telemetry")
+async def get_shipment(shipment_id: str, session: AsyncSession = Depends(get_db_session)) -> dict[str, Any]:
+    """Retrieve detailed shipment info including waypoint telemetry."""
+    shipment = await _load_shipment(shipment_id, session)
     if not shipment:
         raise HTTPException(status_code=404, detail=f"Shipment '{shipment_id}' not found")
     return shipment
@@ -254,10 +295,11 @@ async def create_shipment(
 async def update_status(
     shipment_id: str,
     payload: UpdateShipmentStatusRequest,
+    session: AsyncSession = Depends(get_db_session),
     current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Update shipment waypoint or trigger autonomous delay remediation."""
-    existing = persistence.get_shipment(shipment_id)
+    existing = await _load_shipment(shipment_id, session)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Shipment '{shipment_id}' not found")
     if existing.get("status") == "cancelled" and payload.status != "cancelled":
@@ -299,10 +341,11 @@ async def update_status(
 async def reroute_freight(
     shipment_id: str,
     payload: RerouteShipmentRequest,
+    session: AsyncSession = Depends(get_db_session),
     current_user: dict[str, Any] = Depends(require_authenticated_role(["admin", "operator", "analyst"])),
 ) -> dict[str, Any]:
     """Reroute freight mode (e.g., from delayed ocean/road to expedited air cargo)."""
-    existing = persistence.get_shipment(shipment_id)
+    existing = await _load_shipment(shipment_id, session)
     if not existing:
         raise HTTPException(status_code=404, detail=f"Shipment '{shipment_id}' not found")
     if existing.get("status") in ("delivered", "cancelled", "failed"):

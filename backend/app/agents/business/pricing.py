@@ -25,6 +25,7 @@ from typing import Any
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.savepoint import savepoint
 from app.agents.base_agent import BaseAgent, safe_uuid
 from app.graph.state import SupplyChainState
 from app.models.pricing_history import PricingHistory
@@ -173,8 +174,9 @@ class PricingAgent(BaseAgent):
                         reasoning=reason,
                         created_at=now,
                     )
-                    session.add(record)
-                    await session.flush()
+                    async with savepoint(session):
+                        session.add(record)
+                        await session.flush()
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("Could not persist pricing record", error=str(exc))
 

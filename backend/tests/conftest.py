@@ -6,6 +6,7 @@ after each test, so tests are fully isolated from one another and
 from the persistent seed data.
 """
 
+import asyncio
 import os
 import shutil
 import tempfile
@@ -28,6 +29,34 @@ def _cleanup_test_sqlite_storage():
     """Clean up the isolated temporary SQLite directory after the pytest session."""
     yield
     shutil.rmtree(_TEST_STORAGE_DIR, ignore_errors=True)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _seed_demo_data():
+    """Tests place orders for the demo customers, so add them when PostgreSQL is up."""
+
+    async def seed() -> None:
+        if not await _db_reachable():
+            return
+        from scripts.seed_rich import seed_all
+
+        engine = _make_engine()
+        try:
+            async with async_sessionmaker(engine)() as session:
+                await seed_all(session)
+                await session.commit()
+        finally:
+            await engine.dispose()
+
+    asyncio.run(seed())
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _dispose_app_engine():
+    """Each test has its own event loop, so pooled connections must not outlive it."""
+    yield
+    from app.core.database import engine
+    await engine.dispose()
 
 
 # ---------------------------------------------------------------------------

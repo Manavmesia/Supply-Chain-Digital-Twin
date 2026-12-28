@@ -379,7 +379,7 @@ npm run build
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/login` | Authenticate with username and password; returns JWT Bearer token |
+| `POST` | `/api/v1/auth/token` | Authenticate with username and password; returns JWT Bearer token |
 | `GET` | `/api/v1/analytics/dashboard` | Get real-time KPIs, inventory distribution, and recent commercial orders |
 | `GET` | `/api/v1/inventory` | List warehouse stock levels (with `low_stock_only` filter) |
 | `POST` | `/api/v1/inventory/autonomous-scan` | Trigger agentic stock scan; dispatches ADS-03 & ADS-05 replenishment |

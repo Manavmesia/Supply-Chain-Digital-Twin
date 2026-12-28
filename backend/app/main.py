@@ -98,6 +98,19 @@ async def _probe_rabbitmq() -> str:
         return f"error: {exc}"
 
 
+async def _seed_demo_data() -> None:
+    try:
+        from app.core.database import AsyncSessionLocal
+        from scripts.seed_rich import seed_all
+
+        async with AsyncSessionLocal() as session:
+            added = await seed_all(session)
+            await session.commit()
+        logger.info("Demo data checked", rows_added=added)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not seed demo data", error=str(exc))
+
+
 # ── Lifespan ─────────────────────────────────────────────────────────────────
 
 @asynccontextmanager
@@ -115,6 +128,10 @@ async def lifespan(app: FastAPI):
         redis=redis_status,
         rabbitmq=mq_status,
     )
+
+    # Development convenience: add the demo records the UI offers if they are missing
+    if db_status == "connected" and settings.ENVIRONMENT.lower() == "development":
+        await _seed_demo_data()
 
     # Initialize shared RabbitMQ publisher (with graceful offline fallback)
     try:

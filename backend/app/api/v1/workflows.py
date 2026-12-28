@@ -690,6 +690,22 @@ async def approve_workflow(
         "rationale": notes,
         "timestamp": now_iso,
     }
+    # Agents load the latest blackboard entry over the state, so the approval must be
+    # recorded there too or the earlier escalation replaces it on resume.
+    blackboard = dict(state.get("blackboard") or {})
+    blackboard["executive_decision"] = [
+        {**entry, "status": "superseded"} for entry in blackboard.get("executive_decision") or []
+    ] + [{
+        "agent_id": "ADS-17",
+        "timestamp": now_iso,
+        "confidence": 1.0,
+        "rationale": notes,
+        "status": "accepted",
+        "data": state["executive_decision"],
+        "message_type": "COMMIT",
+        "topic": "executive_decision",
+    }]
+    state["blackboard"] = blackboard
     state["requires_human_approval"] = False
     state["workflow_status"] = "running"
     state["loop_count"] = 0

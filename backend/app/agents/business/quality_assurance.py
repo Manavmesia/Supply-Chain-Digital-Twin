@@ -24,6 +24,7 @@ from typing import Any
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.savepoint import savepoint
 from app.agents.base_agent import BaseAgent, safe_uuid
 from app.graph.state import SupplyChainState
 from app.models.quality_inspection import QualityInspection
@@ -64,6 +65,9 @@ class QualityAssuranceAgent(BaseAgent):
         # ── 1. Determine what to inspect ──────────────────────────────────────
         # If manufacturing completed, inspect each MO; otherwise inspect from order items
         manufacturing_orders = manufacturing_state.get("orders") or []
+
+        # Without a manufacturing run the lot ID below is synthetic, with no database row
+        has_manufacturing_run = bool(manufacturing_orders)
 
         if not manufacturing_orders:
             # No manufacturing run — inspect from order items directly using deterministic order/product IDs
@@ -157,7 +161,7 @@ class QualityAssuranceAgent(BaseAgent):
                     inspection = QualityInspection(
                         inspection_id=inspection_id,
                         product_id=safe_uuid(product_id_str),
-                        manufacturing_order_id=safe_uuid(mo_id_str),
+                        manufacturing_order_id=safe_uuid(mo_id_str) if has_manufacturing_run else None,
                         sample_size=sample_size,
                         defect_count=defect_count,
                         defect_rate=Decimal(str(defect_rate)),
@@ -166,8 +170,9 @@ class QualityAssuranceAgent(BaseAgent):
                         inspected_at=now,
                         created_at=now,
                     )
-                    session.add(inspection)
-                    await session.flush()
+                    async with savepoint(session):
+                        session.add(inspection)
+                        await session.flush()
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("Could not persist inspection record", error=str(exc))
 

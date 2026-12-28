@@ -101,10 +101,14 @@ async def list_orders(
                 status_filter=order_status,
                 priority_filter=priority,
             )
-            persisted_map = {pi["order_id"]: pi for pi in persisted_items}
+            # PostgreSQL stores "ord-..." IDs as derived UUIDs: match on that form
+            persisted_map = {str(_safe_uuid(pi["order_id"])): pi for pi in persisted_items}
             for i in items:
-                if i["order_id"] in persisted_map:
-                    i["status"] = persisted_map[i["order_id"]].get("status", i["status"])
+                match = persisted_map.get(i["order_id"])
+                if match:
+                    i["order_id"] = match["order_id"]
+                    i["customer_name"] = match.get("customer_name")
+                    i["status"] = match.get("status", i["status"])
             seen_ids = {i["order_id"] for i in items}
             for pi in persisted_items:
                 if pi["order_id"] not in seen_ids:
@@ -136,6 +140,26 @@ async def list_orders(
         }
 
 
+async def summarize_orders(session: AsyncSession) -> dict[str, Any]:
+    """Totals over the same merged order list that list_orders returns."""
+    listing = await list_orders(skip=0, limit=1000, order_status=None, priority=None, session=session)
+    orders = sorted(listing["items"], key=lambda o: str(o.get("created_at") or ""), reverse=True)
+    by_status: dict[str, int] = {}
+    by_priority: dict[str, int] = {}
+    revenue = 0.0
+    for o in orders:
+        by_status[o["status"]] = by_status.get(o["status"], 0) + 1
+        by_priority[o["priority"]] = by_priority.get(o["priority"], 0) + 1
+        revenue += float(o.get("total_amount") or 0)
+    return {
+        "by_status": by_status,
+        "by_priority": by_priority,
+        "total_revenue": f"{revenue:.2f}",
+        "total_orders": len(orders),
+        "orders": orders,
+    }
+
+
 @router.get(
     "/stats",
     summary="Order statistics summary",
@@ -144,44 +168,9 @@ async def get_order_stats(
     session: AsyncSession = Depends(get_db_session),
 ) -> dict[str, Any]:
     """Aggregate order counts by status and priority."""
-    try:
-        # Count by status
-        status_result = await session.execute(
-            select(Order.status, func.count(Order.order_id))
-            .group_by(Order.status)
-        )
-        by_status = {row[0]: row[1] for row in status_result.all()}
-
-        # Count by priority
-        priority_result = await session.execute(
-            select(Order.priority, func.count(Order.order_id))
-            .group_by(Order.priority)
-        )
-        by_priority = {row[0]: row[1] for row in priority_result.all()}
-
-        # Total revenue
-        revenue_result = await session.execute(
-            select(func.coalesce(func.sum(Order.total_amount), 0))
-        )
-        total_revenue = revenue_result.scalar()
-
-        return {
-            "by_status": by_status,
-            "by_priority": by_priority,
-            "total_revenue": str(total_revenue),
-            "total_orders": sum(by_status.values()),
-        }
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("DB query failed in get_order_stats, returning persistent fallback", error=str(exc))
-        metrics = persistence.get_dashboard_metrics()
-        status_dict = metrics.get("orders_by_status", {})
-        total_from_status = sum(status_dict.values()) if status_dict else metrics["kpis"]["total_orders"]
-        return {
-            "by_status": status_dict,
-            "by_priority": metrics.get("orders_by_priority", {"standard": total_from_status}),
-            "total_revenue": metrics["kpis"]["total_revenue"],
-            "total_orders": total_from_status,
-        }
+    summary = await summarize_orders(session)
+    summary.pop("orders")
+    return summary
 
 
 @router.get(
@@ -194,13 +183,15 @@ async def get_order(
 ) -> dict[str, Any]:
     """Fetch full order detail including line items and customer info."""
     clean_uid = _safe_uuid(order_id)
+    # Orders created through the API keep their public ID and live status here
+    persisted = persistence.get_order(str(order_id))
     try:
         # Get order
         result = await session.execute(
             select(Order).where(Order.order_id == clean_uid)
         )
         order = result.scalar_one_or_none()
-        if order is not None:
+        if order is not None and not persisted:
             # Get order items
             items_result = await session.execute(
                 select(OrderItem).where(OrderItem.order_id == clean_uid)
@@ -242,7 +233,6 @@ async def get_order(
         logger.warning("DB query failed in get_order, checking persistent storage", error=str(exc))
 
     str_oid = str(order_id)
-    persisted = persistence.get_order(str_oid)
     if persisted:
         return persisted
 
@@ -497,7 +487,9 @@ async def create_commercial_order(
                 unit_price=Decimal(str(it["unit_price"])),
             )
             session.add(pg_item)
-        await session.flush()
+        # Commit before the workflow starts: it uses its own session and would
+        # otherwise block forever on this transaction's uncommitted order row.
+        await session.commit()
     except Exception as exc:
         try:
             await session.rollback()

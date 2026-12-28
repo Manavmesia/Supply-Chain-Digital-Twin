@@ -15,8 +15,10 @@ from typing import Any
 
 import structlog
 
+from app.core.savepoint import savepoint
 from app.agents.base_agent import BaseAgent
 from app.graph.state import SupplyChainState
+from app.models.report import Report
 from app.repositories.report import ReportRepository
 
 logger = structlog.get_logger(__name__)
@@ -126,18 +128,18 @@ class ReportingAgent(BaseAgent):
 
         if session:
             try:
-                repo = ReportRepository(session)
-                await repo.create({
-                    "report_id": report_id,
-                    "report_type": report_record["report_type"],
-                    "title": report_record["title"],
-                    "status": report_record["status"],
-                    "workflow_id": wf_id_uuid,
-                    "correlation_id": corr_id_uuid,
-                    "generated_by_agent": self.agent_code,
-                    "payload_summary": payload_summary,
-                })
-                await session.flush()
+                async with savepoint(session):
+                    repo = ReportRepository(session)
+                    await repo.create(Report(
+                        report_id=report_id,
+                        report_type=report_record["report_type"],
+                        title=report_record["title"],
+                        status=report_record["status"],
+                        workflow_id=wf_id_uuid,
+                        correlation_id=corr_id_uuid,
+                        generated_by_agent=self.agent_code,
+                        payload_summary=payload_summary,
+                    ))
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Could not persist report DB record", error=str(exc))
 

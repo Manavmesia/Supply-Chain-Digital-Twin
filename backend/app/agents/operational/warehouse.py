@@ -18,6 +18,7 @@ import structlog
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.savepoint import savepoint
 from app.agents.base_agent import BaseAgent, safe_uuid
 from app.graph.state import SupplyChainState
 from app.models.order import Order
@@ -105,19 +106,20 @@ class WarehouseAgent(BaseAgent):
                 pass
 
         try:
-            await session.execute(
-                update(Warehouse)
-                .where(Warehouse.warehouse_id == warehouse_id)
-                .values(current_load=new_load)
-            )
+            async with savepoint(session):
+                await session.execute(
+                    update(Warehouse)
+                    .where(Warehouse.warehouse_id == warehouse_id)
+                    .values(current_load=new_load)
+                )
 
-            # ── 4. Mark order as warehouse_assigned ───────────────────────────────
-            await session.execute(
-                update(Order)
-                .where(Order.order_id == safe_uuid(order_id_str))
-                .values(status="warehouse_assigned")
-            )
-            await session.flush()
+                # ── 4. Mark order as warehouse_assigned ───────────────────────────────
+                await session.execute(
+                    update(Order)
+                    .where(Order.order_id == safe_uuid(order_id_str))
+                    .values(status="warehouse_assigned")
+                )
+                await session.flush()
         except Exception as db_exc:
             self._log.warning("Warehouse DB update continuing in standby mode", error=str(db_exc))
 
