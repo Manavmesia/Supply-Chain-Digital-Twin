@@ -14,14 +14,12 @@ Concrete agents override _execute() only — they never call super().run() manua
 from __future__ import annotations
 
 import abc
-import traceback
 import uuid
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import structlog
 
-from app.graph.protocol import record_agent_message
 from app.graph.state import SupplyChainState
 
 logger = structlog.get_logger(__name__)
@@ -196,18 +194,17 @@ class BaseAgent(abc.ABC):
             return result
 
         except Exception as exc:  # noqa: BLE001
-            tb = traceback.format_exc()
             self._log.error(
                 "Agent error",
                 workflow_id=state.get("workflow_id"),
                 error=str(exc),
+                exc_info=True,
             )
             errors = list(state.get("errors") or [])
             errors.append(
                 {
                     "agent": self.agent_code,
                     "error": str(exc),
-                    "traceback": tb,
                     "timestamp": datetime.now(tz=timezone.utc).isoformat(),
                 }
             )
@@ -329,58 +326,3 @@ class BaseAgent(abc.ABC):
             }
         )
         return history
-
-    def _write_blackboard(
-        self,
-        state: SupplyChainState,
-        topic: str,
-        status: str,
-        data: dict[str, Any],
-        confidence: float = 1.0,
-        rationale: str = "",
-    ) -> dict[str, list[dict[str, Any]]]:
-        """
-        Write a new versioned entry to the shared blackboard.
-        Automatically checks for human overrides and marks previous active entries as superseded.
-        """
-        blackboard = dict(state.get("blackboard") or {})
-        topic_entries = list(blackboard.get(topic) or [])
-        
-        # Check human override for this topic
-        overrides = state.get("human_overrides") or {}
-        if topic in overrides:
-            status = "accepted"
-            data = overrides[topic]
-            rationale = "User locked this decision via override."
-            confidence = 1.0
-
-        # Mark all previous active entries of this topic as superseded
-        new_entries = []
-        for entry in topic_entries:
-            entry_copy = dict(entry)
-            if entry_copy.get("status") in ("proposed", "contested", "accepted"):
-                entry_copy["status"] = "superseded"
-            new_entries.append(entry_copy)
-
-        new_entries.append({
-            "agent_id": self.agent_code,
-            "timestamp": datetime.now(tz=timezone.utc).isoformat(),
-            "confidence": confidence,
-            "rationale": rationale,
-            "status": status,
-            "data": data,
-        })
-        blackboard[topic] = new_entries
-        return blackboard
-
-    def _get_blackboard_latest(self, state: SupplyChainState, topic: str) -> dict[str, Any] | None:
-        """
-        Helper to retrieve the latest non-superseded blackboard entry for a topic.
-        """
-        blackboard = state.get("blackboard") or {}
-        entries = blackboard.get(topic) or []
-        for entry in reversed(entries):
-            if entry.get("status") != "superseded":
-                return entry
-        return None
-

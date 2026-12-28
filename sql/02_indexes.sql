@@ -53,6 +53,11 @@ CREATE INDEX idx_orders_workflow_id
     ON orders (workflow_id)
     WHERE workflow_id IS NOT NULL;
 
+-- Order items: every order detail read joins on order_id.
+-- On a database created before this index existed, run this statement by hand.
+CREATE INDEX idx_order_items_order_id
+    ON order_items (order_id);
+
 -- Orders: customer's order history
 CREATE INDEX idx_orders_customer_id
     ON orders (customer_id, created_at DESC);

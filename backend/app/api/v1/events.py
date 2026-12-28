@@ -51,16 +51,6 @@ class ManualEventRequest(BaseModel):
         return cleaned
 
 
-class EventResponse(BaseModel):
-    event_id: str
-    event_type: str
-    source_agent: str
-    payload: dict[str, Any]
-    workflow_id: str | None
-    timestamp: str
-    status: str
-
-
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------

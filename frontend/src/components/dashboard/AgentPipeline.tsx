@@ -5,7 +5,7 @@ import { Cpu } from 'lucide-react';
 const LAYER_CONFIG: Record<string, { label: string; tagColor: string }> = {
   operational:  { label: 'Operational Layer', tagColor: '#60a5fa' },
   business:     { label: 'Business Intelligence', tagColor: '#a78bfa' },
-  coordination: { label: 'Coordination & Consensus', tagColor: '#34d399' },
+  coordination: { label: 'Coordination & Consensus', tagColor: '#046c4e' },
 };
 
 interface AgentPipelineProps {
@@ -87,7 +87,7 @@ export const AgentPipeline: React.FC<AgentPipelineProps> = ({
                   fontWeight: 600,
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em',
-                  color: '#64748b',
+                  color: '#586374',
                   marginBottom: '8px',
                   display: 'flex',
                   alignItems: 'center',
@@ -96,13 +96,13 @@ export const AgentPipeline: React.FC<AgentPipelineProps> = ({
               >
                 <span>{cfg.label}</span>
                 <span style={{ color: '#475569' }}>&bull;</span>
-                <span style={{ color: '#94a3b8' }}>{layerAgents.length} agents</span>
+                <span style={{ color: '#64748b' }}>{layerAgents.length} agents</span>
               </div>
 
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 180px), 1fr))',
                   gap: '8px',
                 }}
               >
@@ -159,7 +159,7 @@ export const AgentPipeline: React.FC<AgentPipelineProps> = ({
                           width: '6px',
                           height: '6px',
                           borderRadius: '50%',
-                          background: isActive ? '#34d399' : '#334155',
+                          background: isActive ? '#046c4e' : '#334155',
                           flexShrink: 0,
                         }}
                       />

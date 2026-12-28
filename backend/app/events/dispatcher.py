@@ -23,11 +23,9 @@ import structlog
 
 from app.core import persistence
 from app.core.catalog import (
-    BASELINE_INVENTORY,
     BASELINE_PRODUCTS,
     BASELINE_SUPPLIERS,
     BASELINE_WAREHOUSES,
-    PRODUCT_MAP,
 )
 from app.core.execution_config import get_agent_delay
 from app.events.registry import CANONICAL_EVENTS
@@ -236,7 +234,7 @@ async def dispatch_event_remediation(event_record: dict[str, Any], delay_seconds
             {
                 "agent": "ADS-10",
                 "action": "Supplier Risk Flagged",
-                "details": f"Elevated supplier operational risk score to 92.0 (High Risk). Triggered automated failover protocol.",
+                "details": "Elevated supplier operational risk score to 92.0 (High Risk). Triggered automated failover protocol.",
                 "timestamp": now_iso,
             },
             {
@@ -323,7 +321,7 @@ async def dispatch_event_remediation(event_record: dict[str, Any], delay_seconds
             {
                 "agent": "ADS-15",
                 "action": "Safety Buffer Recalculation",
-                "details": f"Autonomously raised regional warehouse safety stock buffers by +35% to prevent widespread stockouts.",
+                "details": "Autonomously raised regional warehouse safety stock buffers by +35% to prevent widespread stockouts.",
                 "timestamp": now_iso,
             },
         ]

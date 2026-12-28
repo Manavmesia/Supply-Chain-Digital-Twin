@@ -16,6 +16,7 @@ import { workflowApi } from '../../services/api';
 import type { WorkflowStatus, AgentTrace } from '../../types';
 import { formatDateTime } from '../../utils/formatters';
 import { BusinessDataView } from '../common/BusinessDataView';
+import { keyboardButton } from '../../utils/a11y';
 
 interface OrderDecisionTrailProps {
   workflowId: string;
@@ -33,14 +34,14 @@ const AGENT_LAYER: Record<string, { color: string; label: string }> = {
   'ADS-07': { color: '#2563eb', label: 'Operational' },
   'ADS-08': { color: '#2563eb', label: 'Operational' },
   'ADS-09': { color: '#7c3aed', label: 'Business' },
-  'ADS-10': { color: '#dc2626', label: 'Business Risk' },
+  'ADS-10': { color: '#c81e1e', label: 'Business Risk' },
   'ADS-11': { color: '#7c3aed', label: 'Business' },
   'ADS-12': { color: '#7c3aed', label: 'Business' },
-  'ADS-13': { color: '#059669', label: 'Business ESG' },
+  'ADS-13': { color: '#046c4e', label: 'Business ESG' },
   'ADS-14': { color: '#0891b2', label: 'Quality' },
-  'ADS-15': { color: '#d97706', label: 'Coordination' },
-  'ADS-16': { color: '#d97706', label: 'Coordination' },
-  'ADS-17': { color: '#d97706', label: 'Governance' },
+  'ADS-15': { color: '#a34a08', label: 'Coordination' },
+  'ADS-16': { color: '#a34a08', label: 'Coordination' },
+  'ADS-17': { color: '#a34a08', label: 'Governance' },
   'ADS-18': { color: '#475569', label: 'Reporting' },
 };
 
@@ -134,7 +135,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
 
   if (loading && !status) {
     return (
-      <div style={{ padding: '32px 16px', textAlign: 'center', color: '#64748b' }}>
+      <div style={{ padding: '32px 16px', textAlign: 'center', color: '#586374' }}>
         <RefreshCw className="w-5 h-5 animate-spin" style={{ margin: '0 auto 8px', display: 'block' }} />
         <span style={{ fontSize: '13px' }}>Loading decision trail...</span>
       </div>
@@ -160,20 +161,20 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
         }}
       >
         <div>
-          <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
+          <div style={{ fontSize: '11px', color: '#586374', textTransform: 'uppercase', fontWeight: 600 }}>
             Status
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
             {requiresApproval ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#d97706', fontWeight: 600, fontSize: '13px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#a34a08', fontWeight: 600, fontSize: '13px' }}>
                 <Clock className="w-4 h-4" /> Pending Executive Sign-off
               </span>
             ) : isCompleted ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#059669', fontWeight: 600, fontSize: '13px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#046c4e', fontWeight: 600, fontSize: '13px' }}>
                 <CheckCircle2 className="w-4 h-4" /> Completed
               </span>
             ) : isFailed ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#dc2626', fontWeight: 600, fontSize: '13px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#c81e1e', fontWeight: 600, fontSize: '13px' }}>
                 <AlertTriangle className="w-4 h-4" /> Exception
               </span>
             ) : (
@@ -185,7 +186,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
         </div>
 
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>
+          <div style={{ fontSize: '11px', color: '#586374', textTransform: 'uppercase', fontWeight: 600 }}>
             Audit Reference
           </div>
           <div style={{ fontSize: '12px', fontFamily: 'monospace', color: '#0f172a', fontWeight: 600, marginTop: '4px' }}>
@@ -204,7 +205,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
             padding: '16px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b45309', fontWeight: 600, fontSize: '14px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#a34a08', fontWeight: 600, fontSize: '14px', marginBottom: '6px' }}>
             <ShieldAlert className="w-4 h-4" />
             Governance Escalation — Operator Approval Required
           </div>
@@ -239,7 +240,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                 justifyContent: 'center',
                 gap: '6px',
                 padding: '8px 12px',
-                background: '#059669',
+                background: '#046c4e',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '6px',
@@ -261,7 +262,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                 justifyContent: 'center',
                 gap: '6px',
                 padding: '8px 12px',
-                background: '#dc2626',
+                background: '#c81e1e',
                 color: '#ffffff',
                 border: 'none',
                 borderRadius: '6px',
@@ -276,7 +277,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
           </div>
 
           {actionFeedback && (
-            <div style={{ fontSize: '12px', color: '#059669', fontWeight: 600, marginTop: '8px' }}>
+            <div style={{ fontSize: '12px', color: '#046c4e', fontWeight: 600, marginTop: '8px' }}>
               {actionFeedback}
             </div>
           )}
@@ -319,19 +320,19 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
               Decision Chain ({traces.length})
             </span>
           </div>
-          <span style={{ fontSize: '11px', color: '#64748b' }}>
+          <span style={{ fontSize: '11px', color: '#586374' }}>
             Audit Log
           </span>
         </div>
 
         {traces.length === 0 ? (
-          <div style={{ padding: '24px', textAlign: 'center', color: '#64748b', fontSize: '12px' }}>
+          <div style={{ padding: '24px', textAlign: 'center', color: '#586374', fontSize: '12px' }}>
             No agent traces recorded yet for this transaction.
           </div>
         ) : (
           <div>
             {traces.map((trace, idx) => {
-              const layer = AGENT_LAYER[trace.agent_code] || { color: '#64748b', label: 'Agent' };
+              const layer = AGENT_LAYER[trace.agent_code] || { color: '#586374', label: 'Agent' };
               const isOpen = openTraceIdx === idx;
               const hasEvents = trace.events_published && trace.events_published.length > 0;
 
@@ -344,7 +345,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                 >
                   {/* Row summary item */}
                   <div
-                    onClick={() => setOpenTraceIdx(isOpen ? null : idx)}
+                    {...keyboardButton} onClick={() => setOpenTraceIdx(isOpen ? null : idx)}
                     style={{
                       padding: '12px 16px',
                       display: 'flex',
@@ -361,7 +362,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                           fontSize: '11px',
                           fontWeight: 700,
                           fontFamily: 'monospace',
-                          color: '#64748b',
+                          color: '#586374',
                           minWidth: '20px',
                         }}
                       >
@@ -373,7 +374,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                           width: 8,
                           height: 8,
                           borderRadius: '50%',
-                          background: trace.status === 'completed' ? '#059669' : '#dc2626',
+                          background: trace.status === 'completed' ? '#046c4e' : '#c81e1e',
                         }}
                       />
 
@@ -399,7 +400,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                             {layer.label}
                           </span>
                         </div>
-                        <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
+                        <div style={{ fontSize: '11px', color: '#586374', marginTop: '2px' }}>
                           Duration: {trace.duration_ms}ms &bull; {trace.started_at ? formatDateTime(trace.started_at) : 'Executed'}
                         </div>
                       </div>
@@ -407,7 +408,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       {trace.decision && (
-                        <span style={{ fontSize: '11px', background: '#ecfdf5', color: '#059669', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
+                        <span style={{ fontSize: '11px', background: '#ecfdf5', color: '#046c4e', padding: '2px 6px', borderRadius: '4px', fontWeight: 600 }}>
                           Decision
                         </span>
                       )}
@@ -437,7 +438,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                               padding: '4px 10px',
                               fontSize: '11px',
                               fontWeight: activeTab === tab ? 600 : 500,
-                              color: activeTab === tab ? '#2563eb' : '#64748b',
+                              color: activeTab === tab ? '#2563eb' : '#586374',
                               background: activeTab === tab ? '#eff6ff' : 'transparent',
                               border: 'none',
                               borderRadius: '4px',
@@ -455,7 +456,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                         trace.decision ? (
                           <BusinessDataView data={trace.decision} layout="grid" />
                         ) : (
-                          <div style={{ fontSize: '12px', color: '#64748b', fontStyle: 'italic', padding: '8px 0' }}>
+                          <div style={{ fontSize: '12px', color: '#586374', fontStyle: 'italic', padding: '8px 0' }}>
                             Pass-through coordination node (no local state override recorded).
                           </div>
                         )
@@ -490,7 +491,7 @@ export const OrderDecisionTrail: React.FC<OrderDecisionTrailProps> = ({
                             ))}
                           </div>
                         ) : (
-                          <div style={{ fontSize: '12px', color: '#64748b', fontStyle: 'italic', padding: '8px 0' }}>
+                          <div style={{ fontSize: '12px', color: '#586374', fontStyle: 'italic', padding: '8px 0' }}>
                             No event publications recorded for this node.
                           </div>
                         )

@@ -10,7 +10,6 @@ Responsibilities (from AIS-09 spec):
 
 from __future__ import annotations
 
-import uuid
 from decimal import Decimal
 from typing import Any
 

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { analyticsApi } from '../services/api';
 import { AgentPipeline } from '../components/dashboard/AgentPipeline';
 import type { AgentDefinition } from '../types';
+import { keyboardButton, useEscapeKey } from '../utils/a11y';
 
 const LAYER_DESCRIPTIONS = {
   operational: 'Execute day-to-day supply chain operations — order intake, inventory checks, shipping, and manufacturing.',
@@ -79,12 +80,14 @@ export const AgentsPage: React.FC = () => {
   }, [fetchAgents]);
 
   const LAYER_STYLE: Record<string, { color: string; bg: string }> = {
-    operational:  { color: '#10b981', bg: 'rgba(16,185,129,0.1)' },
-    business:     { color: '#f59e0b', bg: 'rgba(245,158,11,0.1)' },
-    coordination: { color: '#8b5cf6', bg: 'rgba(139,92,246,0.1)' },
+    operational:  { color: '#046c4e', bg: 'rgba(16,185,129,0.1)' },
+    business:     { color: '#a34a08', bg: 'rgba(245,158,11,0.1)' },
+    coordination: { color: '#7c3aed', bg: 'rgba(139,92,246,0.1)' },
   };
 
   const layers = ['operational', 'business', 'coordination'] as const;
+
+  useEscapeKey(selectedAgent !== null, () => setSelectedAgent(null));
 
   return (
     <div className="page-container animate-fade-in">
@@ -113,7 +116,7 @@ export const AgentsPage: React.FC = () => {
       </div>
 
       {/* Summary cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '16px', marginBottom: '24px' }}>
         {layers.map((layer) => {
           const count = agents.filter((a) => a.layer === layer).length;
           const style = LAYER_STYLE[layer];
@@ -129,7 +132,7 @@ export const AgentsPage: React.FC = () => {
               <div className="stat-label" style={{ textTransform: 'capitalize', marginTop: '4px' }}>
                 {layer} Agents
               </div>
-              <p style={{ fontSize: '12px', color: '#64748b', marginTop: '8px', lineHeight: 1.5 }}>
+              <p style={{ fontSize: '12px', color: '#586374', marginTop: '8px', lineHeight: 1.5 }}>
                 {LAYER_DESCRIPTIONS[layer]}
               </p>
             </div>
@@ -146,7 +149,7 @@ export const AgentsPage: React.FC = () => {
           <Bot size={16} className="text-slate-400" />
           <span>Active Enterprise Agent Roster</span>
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 'var(--space-4)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 'var(--space-4)' }}>
           {loading
             ? Array.from({ length: 18 }).map((_, i) => (
                 <div key={i} className="skeleton" style={{ height: '120px', borderRadius: 'var(--radius-lg)' }} />
@@ -165,7 +168,7 @@ export const AgentsPage: React.FC = () => {
                       padding: 'var(--space-5)',
                       marginBottom: 0,
                     }}
-                    onClick={() => setSelectedAgent(isSelected ? null : agent)}
+                    {...keyboardButton} onClick={() => setSelectedAgent(isSelected ? null : agent)}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                       <span
@@ -198,7 +201,7 @@ export const AgentsPage: React.FC = () => {
                       </span>
                     </div>
                     <h4 style={{ margin: '0 0 6px 0', fontSize: '14px', fontWeight: 700, color: '#0f172a' }}>{agent.name}</h4>
-                    <p style={{ fontSize: '12px', color: '#64748b', lineHeight: 1.5, margin: 0 }}>
+                    <p style={{ fontSize: '12px', color: '#586374', lineHeight: 1.5, margin: 0 }}>
                       {agent.description}
                     </p>
                   </div>
@@ -221,15 +224,15 @@ export const AgentsPage: React.FC = () => {
                 </h2>
               </div>
               <button
-                onClick={() => setSelectedAgent(null)}
-                style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer', padding: '4px' }}
+                aria-label="Close" onClick={() => setSelectedAgent(null)}
+                style={{ background: 'transparent', border: 'none', color: '#586374', cursor: 'pointer', padding: '4px' }}
               >
                 <X size={20} />
               </button>
             </div>
 
             <div style={{ background: '#f8fafc', borderRadius: 'var(--radius-md)', padding: '16px', marginBottom: '20px', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600, marginBottom: '6px' }}>
+              <div style={{ fontSize: '11px', color: '#586374', textTransform: 'uppercase', fontWeight: 600, marginBottom: '6px' }}>
                 Agent Layer
               </div>
               <div style={{ fontSize: '14px', fontWeight: 600, color: '#0f172a', textTransform: 'capitalize' }}>
@@ -241,7 +244,7 @@ export const AgentsPage: React.FC = () => {
             </div>
 
             <div style={{ marginBottom: '24px' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600, marginBottom: '6px' }}>
+              <div style={{ fontSize: '11px', color: '#586374', textTransform: 'uppercase', fontWeight: 600, marginBottom: '6px' }}>
                 Core Responsibilities
               </div>
               <p style={{ fontSize: '14px', color: '#334155', lineHeight: 1.6, margin: 0 }}>

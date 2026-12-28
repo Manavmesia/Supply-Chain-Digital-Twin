@@ -14,7 +14,6 @@ Responsibilities (from AIS-15 & BACKLOG EP-29 US-127-131):
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 import structlog

@@ -1,11 +1,14 @@
 from collections.abc import AsyncGenerator
 
+import structlog
 from app.core.config import settings
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
+
+logger = structlog.get_logger(__name__)
 
 # Create async engine with connection pooling parameters
 engine = create_async_engine(
@@ -33,6 +36,7 @@ async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
                 try:
                     await session.commit()
                 except Exception:
+                    logger.exception("Request session commit failed")
                     await session.rollback()
         except Exception:
             if session.is_active:

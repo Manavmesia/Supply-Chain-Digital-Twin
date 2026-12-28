@@ -29,8 +29,10 @@ sys.path.insert(0, "")
 sys.path.insert(0, "backend")
 
 import structlog
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.catalog import BASELINE_CUSTOMERS
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.models.carrier import Carrier
@@ -222,40 +224,17 @@ SUPPLIERS = [
     },
 ]
 
+# Same customers the app and UI offer (app.core.catalog), so orders for them resolve in PostgreSQL
 CUSTOMERS = [
     {
-        "customer_id": uuid.UUID("50000000-0000-0000-0000-000000000001"),
-        "name": "Siemens Manufacturing GmbH",
-        "email": "procurement@siemens-mfg.example.com",
-        "phone": "+49-89-636-00",
-        "address": "Werner-von-Siemens-Str. 1",
-        "city": "Munich",
-        "country": "DE",
-        "customer_tier": "enterprise",
+        "customer_id": uuid.UUID(customer_id),
+        "name": name,
+        "email": email,
+        "customer_tier": tier,
         "is_active": True,
-    },
-    {
-        "customer_id": uuid.UUID("50000000-0000-0000-0000-000000000002"),
-        "name": "AutoTech Solutions Ltd",
-        "email": "orders@autotech.example.com",
-        "phone": "+44-121-555-0100",
-        "address": "Innovation Park, Unit 14",
-        "city": "Coventry",
-        "country": "UK",
-        "customer_tier": "premium",
-        "is_active": True,
-    },
-    {
-        "customer_id": uuid.UUID("50000000-0000-0000-0000-000000000003"),
-        "name": "Meridian Industrial Corp",
-        "email": "supply@meridian.example.com",
-        "phone": "+1-201-555-0199",
-        "address": "45 Commerce Blvd",
-        "city": "Newark",
-        "country": "US",
-        "customer_tier": "standard",
-        "is_active": True,
-    },
+    }
+    for customer_id, name, tier, email in BASELINE_CUSTOMERS
+    if customer_id.startswith("50000000-")
 ]
 
 # Inventory: (product_idx, warehouse_idx, available, reserved, safety_stock, reorder_point, reorder_qty)
@@ -323,87 +302,83 @@ ROUTES = [
 
 # ── Main seed function ────────────────────────────────────────────────────────
 
-async def seed_all(session: AsyncSession) -> None:
-    """Insert all seed data within a single transaction."""
-
-    # 1. Warehouses
-    wh_objs = []
-    for wh_data in WAREHOUSES:
-        wh = Warehouse(**wh_data)
-        session.add(wh)
-        wh_objs.append(wh)
+async def _add_missing(session: AsyncSession, model, key: str, rows: list[dict]) -> int:
+    """Insert the rows whose primary key is not in the table yet."""
+    added = 0
+    for data in rows:
+        if await session.get(model, data[key]) is None:
+            session.add(model(**data))
+            added += 1
     await session.flush()
-    logger.info("Warehouses seeded", count=len(wh_objs))
+    return added
 
-    # 2. Carriers
-    carrier_objs = []
-    for c_data in CARRIERS:
-        c = Carrier(**c_data)
-        session.add(c)
-        carrier_objs.append(c)
-    await session.flush()
-    logger.info("Carriers seeded", count=len(carrier_objs))
 
-    # 3. Products
-    product_objs = []
-    for p_data in PRODUCTS:
-        p = Product(**p_data)
-        session.add(p)
-        product_objs.append(p)
-    await session.flush()
-    logger.info("Products seeded", count=len(product_objs))
+async def seed_all(session: AsyncSession) -> int:
+    """
+    Insert any missing seed data and return the number of rows added.
+    Safe to run repeatedly: existing rows are never changed. The caller commits.
+    """
+    added = 0
+    for model, key, rows in (
+        (Warehouse, "warehouse_id", WAREHOUSES),
+        (Carrier, "carrier_id", CARRIERS),
+        (Product, "product_id", PRODUCTS),
+        (Supplier, "supplier_id", SUPPLIERS),
+        (Customer, "customer_id", CUSTOMERS),
+    ):
+        count = await _add_missing(session, model, key, rows)
+        logger.info("Seed rows added", table=model.__tablename__, count=count)
+        added += count
 
-    # 4. Suppliers
-    for s_data in SUPPLIERS:
-        s = Supplier(**s_data)
-        session.add(s)
-    await session.flush()
-    logger.info("Suppliers seeded", count=len(SUPPLIERS))
-
-    # 5. Customers
-    for cu_data in CUSTOMERS:
-        cu = Customer(**cu_data)
-        session.add(cu)
-    await session.flush()
-    logger.info("Customers seeded", count=len(CUSTOMERS))
-
-    # 6. Inventory
-    inv_count = 0
     for (p_idx, wh_idx, avail, reserved, safety, reorder_pt, reorder_qty) in INVENTORY_CONFIG:
-        inv = Inventory(
-            inventory_id=uuid.uuid4(),
-            product_id=product_objs[p_idx].product_id,
-            warehouse_id=wh_objs[wh_idx].warehouse_id,
-            available_qty=avail,
-            reserved_qty=reserved,
-            safety_stock=safety,
-            reorder_point=reorder_pt,
-            reorder_qty=reorder_qty,
+        product_id = PRODUCTS[p_idx]["product_id"]
+        warehouse_id = WAREHOUSES[wh_idx]["warehouse_id"]
+        existing = await session.execute(
+            select(Inventory.inventory_id).where(
+                Inventory.product_id == product_id,
+                Inventory.warehouse_id == warehouse_id,
+            )
         )
-        session.add(inv)
-        inv_count += 1
-    await session.flush()
-    logger.info("Inventory records seeded", count=inv_count)
+        if existing.first() is None:
+            session.add(Inventory(
+                inventory_id=uuid.uuid4(),
+                product_id=product_id,
+                warehouse_id=warehouse_id,
+                available_qty=avail,
+                reserved_qty=reserved,
+                safety_stock=safety,
+                reorder_point=reorder_pt,
+                reorder_qty=reorder_qty,
+            ))
+            added += 1
 
-    # 7. Transportation Routes
-    route_count = 0
     for (c_idx, wh_idx, origin, dest, mode, transit, cost, co2) in ROUTES:
-        route = TransportationRoute(
-            route_id=uuid.uuid4(),
-            carrier_id=carrier_objs[c_idx].carrier_id,
-            origin_warehouse_id=wh_objs[wh_idx].warehouse_id,
-            origin_location=origin,
-            destination=dest,
-            freight_mode=mode,
-            transit_days=transit,
-            base_cost=cost,
-            co2_per_tonne_km=co2,
-            is_active=True,
+        carrier_id = CARRIERS[c_idx]["carrier_id"]
+        existing = await session.execute(
+            select(TransportationRoute.route_id).where(
+                TransportationRoute.carrier_id == carrier_id,
+                TransportationRoute.origin_location == origin,
+                TransportationRoute.destination == dest,
+                TransportationRoute.freight_mode == mode,
+            )
         )
-        session.add(route)
-        route_count += 1
+        if existing.first() is None:
+            session.add(TransportationRoute(
+                route_id=uuid.uuid4(),
+                carrier_id=carrier_id,
+                origin_warehouse_id=WAREHOUSES[wh_idx]["warehouse_id"],
+                origin_location=origin,
+                destination=dest,
+                freight_mode=mode,
+                transit_days=transit,
+                base_cost=cost,
+                co2_per_tonne_km=co2,
+                is_active=True,
+            ))
+            added += 1
+
     await session.flush()
-    logger.info("Transportation routes seeded", count=route_count)
+    return added
 
 
 async def main() -> None:
@@ -412,16 +387,9 @@ async def main() -> None:
 
     async with AsyncSessionLocal() as session:
         try:
-            await seed_all(session)
+            added = await seed_all(session)
             await session.commit()
-            logger.info(
-                "Rich seed completed successfully",
-                warehouses=len(WAREHOUSES),
-                carriers=len(CARRIERS),
-                products=len(PRODUCTS),
-                suppliers=len(SUPPLIERS),
-                customers=len(CUSTOMERS),
-            )
+            logger.info("Rich seed completed successfully", rows_added=added)
         except Exception as exc:
             await session.rollback()
             logger.error("Seed failed — rolled back", error=str(exc))

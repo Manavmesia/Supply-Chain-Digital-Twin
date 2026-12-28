@@ -20,6 +20,7 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.savepoint import savepoint
 from app.agents.base_agent import BaseAgent
 from app.graph.state import SupplyChainState
 from app.models.customer import Customer
@@ -236,33 +237,37 @@ class OrderManagementAgent(BaseAgent):
             currency="USD",
             workflow_id=uuid.UUID(workflow_id) if len(workflow_id) == 36 else uuid.uuid5(uuid.NAMESPACE_DNS, workflow_id),
         )
+        # The orders API commits the order before starting the workflow
+        already_persisted = False
         if session is not None:
             try:
-                session.add(order)
-                await session.flush()
+                already_persisted = await session.get(Order, order_id) is not None
+            except Exception as exc:
+                self._log.warning("Could not check for existing order", error=str(exc))
+
+        if session is not None and not already_persisted:
+            try:
+                async with savepoint(session):
+                    session.add(order)
+                    await session.flush()
             except Exception as exc:
                 self._log.warning("DB unavailable for order persistence, continuing in-memory", error=str(exc))
 
         # ── 5. Create OrderItem records ────────────────────────────────────────
-        for item_data in order_items_data:
-            order_item = OrderItem(
-                order_item_id=uuid.uuid4(),
-                order_id=order_id,
-                product_id=item_data["product_id"],
-                quantity=item_data["quantity"],
-                unit_price=item_data["unit_price"],
-            )
-            if session is not None:
-                try:
-                    session.add(order_item)
-                except Exception:
-                    pass
-
-        if session is not None:
+        if session is not None and not already_persisted:
             try:
-                await session.flush()
-            except Exception:
-                pass
+                async with savepoint(session):
+                    for item_data in order_items_data:
+                        session.add(OrderItem(
+                            order_item_id=uuid.uuid4(),
+                            order_id=order_id,
+                            product_id=item_data["product_id"],
+                            quantity=item_data["quantity"],
+                            unit_price=item_data["unit_price"],
+                        ))
+                    await session.flush()
+            except Exception as exc:
+                self._log.warning("Could not persist order items", error=str(exc))
 
         # ── 6. Publish OrderCreated event ─────────────────────────────────────
         event_payload = {

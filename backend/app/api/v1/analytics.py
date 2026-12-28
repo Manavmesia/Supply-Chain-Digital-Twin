@@ -13,13 +13,13 @@ from typing import Any
 
 import structlog
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.orders import summarize_orders
 from app.core import persistence
 from app.core.database import get_db_session
 from app.models.inventory import Inventory
-from app.models.order import Order
 from app.models.report import Report
 from app.models.shipment import Shipment
 from app.models.supplier import Supplier
@@ -71,19 +71,9 @@ async def get_analytics_summary(
     """Aggregate high-level enterprise metrics across operational domains."""
     try:
         # Order counts and revenue
-        order_res = await session.execute(
-            select(
-                func.count(Order.order_id),
-                func.coalesce(func.sum(Order.total_amount), 0),
-            )
-        )
-        total_orders, total_revenue = order_res.one()
-
-        # Orders by status
-        status_res = await session.execute(
-            select(Order.status, func.count(Order.order_id)).group_by(Order.status)
-        )
-        orders_by_status = {row[0]: row[1] for row in status_res.all()}
+        orders = await summarize_orders(session)
+        total_orders, total_revenue = orders["total_orders"], orders["total_revenue"]
+        orders_by_status = orders["by_status"]
 
         # Shipment count
         shipment_res = await session.execute(
@@ -171,22 +161,11 @@ async def get_dashboard_data(
     - KPIs, order trends, supplier health, inventory alerts, recent reports
     """
     try:
-        # --- KPIs ---
-        order_res = await session.execute(
-            select(func.count(Order.order_id), func.coalesce(func.sum(Order.total_amount), 0))
-        )
-        total_orders, total_revenue = order_res.one()
-
-        status_res = await session.execute(
-            select(Order.status, func.count(Order.order_id)).group_by(Order.status)
-        )
-        orders_by_status = {row[0]: row[1] for row in status_res.all()}
-
-        # --- Recent orders (last 10) ---
-        recent_orders_res = await session.execute(
-            select(Order).order_by(Order.created_at.desc()).limit(10)
-        )
-        recent_orders = recent_orders_res.scalars().all()
+        # --- KPIs and recent orders ---
+        orders = await summarize_orders(session)
+        total_orders, total_revenue = orders["total_orders"], orders["total_revenue"]
+        orders_by_status = orders["by_status"]
+        recent_orders = orders["orders"][:10]
 
         # --- Supplier health ---
         sup_res = await session.execute(
@@ -242,16 +221,7 @@ async def get_dashboard_data(
                 "total_agents": 18,
             },
             "orders_by_status": orders_by_status,
-            "recent_orders": [
-                {
-                    "order_id": str(o.order_id),
-                    "status": o.status,
-                    "priority": o.priority,
-                    "total_amount": str(o.total_amount),
-                    "created_at": o.created_at.isoformat() if o.created_at else None,
-                }
-                for o in recent_orders
-            ],
+            "recent_orders": recent_orders,
             "inventory_health": {
                 "total_locations": total_inv,
                 "low_stock": low_stock,

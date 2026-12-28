@@ -16,6 +16,7 @@ import {
   Navigation,
   Zap,
 } from 'lucide-react';
+import { useEscapeKey } from '../utils/a11y';
 
 const MODE_ICONS: Record<string, React.ReactNode> = {
   road: <Truck className="w-4 h-4 text-slate-600" />,
@@ -26,9 +27,9 @@ const MODE_ICONS: Record<string, React.ReactNode> = {
 
 const STATUS_BADGES: Record<string, { label: string; bg: string; text: string; border: string }> = {
   in_transit: { label: 'In Transit', bg: '#eff6ff', text: '#2563eb', border: '#bfdbfe' },
-  delivered: { label: 'Delivered', bg: '#ecfdf5', text: '#059669', border: '#a7f3d0' },
-  delayed: { label: 'Delayed', bg: '#fef2f2', text: '#dc2626', border: '#fecaca' },
-  pending: { label: 'Pending', bg: '#f8fafc', text: '#64748b', border: '#e2e8f0' },
+  delivered: { label: 'Delivered', bg: '#ecfdf5', text: '#046c4e', border: '#a7f3d0' },
+  delayed: { label: 'Delayed', bg: '#fef2f2', text: '#c81e1e', border: '#fecaca' },
+  pending: { label: 'Pending', bg: '#f8fafc', text: '#586374', border: '#e2e8f0' },
 };
 
 export const ShipmentsPage: React.FC = () => {
@@ -205,6 +206,9 @@ export const ShipmentsPage: React.FC = () => {
     return true;
   });
 
+  useEscapeKey(showCreateModal, () => setShowCreateModal(false));
+  useEscapeKey(showStatusModal !== null, () => setShowStatusModal(null));
+
   return (
     <div className="page-container animate-fade-in">
       {/* Header */}
@@ -247,13 +251,13 @@ export const ShipmentsPage: React.FC = () => {
 
         <div className="stat-card">
           <div className="stat-label">DELIVERED</div>
-          <div className="stat-value" style={{ color: '#059669' }}>{stats?.delivered ?? 0}</div>
+          <div className="stat-value" style={{ color: '#046c4e' }}>{stats?.delivered ?? 0}</div>
           <div className="stat-sub">Arrival confirmed</div>
         </div>
 
         <div className="stat-card">
           <div className="stat-label">DELAYED</div>
-          <div className="stat-value" style={{ color: '#dc2626' }}>{stats?.delayed ?? 0}</div>
+          <div className="stat-value" style={{ color: '#c81e1e' }}>{stats?.delayed ?? 0}</div>
           <div className="stat-sub">Weather & transit exceptions</div>
         </div>
       </div>
@@ -390,7 +394,7 @@ export const ShipmentsPage: React.FC = () => {
                 <div style={{ color: '#0f172a', fontWeight: 600 }}>{shipment.origin}</div>
                 <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
                 <div style={{ color: '#0f172a', fontWeight: 600 }}>{shipment.destination}</div>
-                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', color: '#64748b' }}>
+                <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px', color: '#586374' }}>
                   <Navigation className="w-3.5 h-3.5 text-blue-600" />
                   <span>
                     Current Location: <strong style={{ color: '#0f172a' }}>{shipment.current_location || 'En Route'}</strong>
@@ -428,7 +432,7 @@ export const ShipmentsPage: React.FC = () => {
         })}
 
         {filtered.length === 0 && !loading && (
-          <div style={{ textAlign: 'center', padding: '48px', color: '#64748b', background: '#ffffff', borderRadius: 'var(--radius-lg)', border: '1px solid #e2e8f0' }}>
+          <div style={{ textAlign: 'center', padding: '48px', color: '#586374', background: '#ffffff', borderRadius: 'var(--radius-lg)', border: '1px solid #e2e8f0' }}>
             No shipments match the current filters.
           </div>
         )}
@@ -447,8 +451,8 @@ export const ShipmentsPage: React.FC = () => {
             <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 16px 0', color: '#0f172a' }}>Dispatch Shipment</h2>
             <form onSubmit={handleCreateShipment} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Origin Hub</label>
-                <input
+                <label htmlFor="shipments-field-1" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Origin Hub</label>
+                <input id="shipments-field-1"
                   type="text"
                   value={newOrigin}
                   onChange={(e) => setNewOrigin(e.target.value)}
@@ -457,8 +461,8 @@ export const ShipmentsPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Destination Facility</label>
-                <input
+                <label htmlFor="shipments-field-2" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Destination Facility</label>
+                <input id="shipments-field-2"
                   type="text"
                   value={newDestination}
                   onChange={(e) => setNewDestination(e.target.value)}
@@ -468,8 +472,8 @@ export const ShipmentsPage: React.FC = () => {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Carrier</label>
-                  <select
+                  <label htmlFor="shipments-field-3" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Carrier</label>
+                  <select id="shipments-field-3"
                     value={newCarrier}
                     onChange={(e) => setNewCarrier(e.target.value)}
                     style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -481,8 +485,8 @@ export const ShipmentsPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Freight Mode</label>
-                  <select
+                  <label htmlFor="shipments-field-4" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Freight Mode</label>
+                  <select id="shipments-field-4"
                     value={newMode}
                     onChange={(e) => setNewMode(e.target.value as 'road' | 'air' | 'ocean' | 'rail')}
                     style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -529,13 +533,13 @@ export const ShipmentsPage: React.FC = () => {
             <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 8px 0', color: '#0f172a' }}>
               Update Status: {showStatusModal.carrier_tracking_id}
             </h2>
-            <p style={{ fontSize: '12px', color: '#64748b', margin: '0 0 16px 0' }}>
+            <p style={{ fontSize: '12px', color: '#586374', margin: '0 0 16px 0' }}>
               Record checkpoint location or report exception.
             </p>
             <form onSubmit={handleUpdateStatusSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Status</label>
-                <select
+                <label htmlFor="shipments-field-5" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Status</label>
+                <select id="shipments-field-5"
                   value={updateStatusVal}
                   onChange={(e) => setUpdateStatusVal(e.target.value as 'in_transit' | 'delivered' | 'delayed' | 'pending')}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -547,8 +551,8 @@ export const ShipmentsPage: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Current Location / Checkpoint</label>
-                <input
+                <label htmlFor="shipments-field-6" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Current Location / Checkpoint</label>
+                <input id="shipments-field-6"
                   type="text"
                   value={updateLocationVal}
                   onChange={(e) => setUpdateLocationVal(e.target.value)}
@@ -558,8 +562,8 @@ export const ShipmentsPage: React.FC = () => {
               </div>
               {updateStatusVal === 'delayed' && (
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#dc2626', marginBottom: '4px', fontWeight: 500 }}>Delay / Bottleneck Reason</label>
-                  <input
+                  <label htmlFor="shipments-field-7" style={{ display: 'block', fontSize: '12px', color: '#c81e1e', marginBottom: '4px', fontWeight: 500 }}>Delay / Bottleneck Reason</label>
+                  <input id="shipments-field-7"
                     type="text"
                     value={updateReasonVal}
                     onChange={(e) => setUpdateReasonVal(e.target.value)}

@@ -12,7 +12,6 @@ Responsibilities (from AIS-12 & BACKLOG EP-26 US-112-116):
 
 from __future__ import annotations
 
-import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 

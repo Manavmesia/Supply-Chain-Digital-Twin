@@ -14,16 +14,15 @@ Responsibilities (from AIS-06 spec):
 
 from __future__ import annotations
 
-import hashlib
 import uuid
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
 from typing import Any
 
 import structlog
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.savepoint import savepoint
 from app.agents.base_agent import BaseAgent, safe_uuid
 from app.graph.state import SupplyChainState
 from app.models.carrier import Carrier
@@ -213,15 +212,16 @@ class TransportationAgent(BaseAgent):
             status="dispatched",
         )
         try:
-            session.add(shipment)
+            async with savepoint(session):
+                session.add(shipment)
 
-            # ── 8. Update order status to in_transit ──────────────────────────────
-            await session.execute(
-                update(Order)
-                .where(Order.order_id == safe_uuid(order_id_str))
-                .values(status="in_transit")
-            )
-            await session.flush()
+                # ── 8. Update order status to in_transit ──────────────────────────────
+                await session.execute(
+                    update(Order)
+                    .where(Order.order_id == safe_uuid(order_id_str))
+                    .values(status="in_transit")
+                )
+                await session.flush()
         except Exception as db_exc:
             self._log.warning("Transportation DB update continuing in standby mode", error=str(db_exc))
 

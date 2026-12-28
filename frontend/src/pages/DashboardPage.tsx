@@ -77,18 +77,18 @@ export const DashboardPage: React.FC = () => {
   }, [fetchDashboardData]);
 
   const statusBadges: Record<string, { bg: string; text: string; border: string }> = {
-    delivered:  { bg: '#ecfdf5', text: '#059669', border: '#a7f3d0' },
+    delivered:  { bg: '#ecfdf5', text: '#046c4e', border: '#a7f3d0' },
     in_transit: { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe' },
-    pending:    { bg: '#fffbeb', text: '#d97706', border: '#fde68a' },
-    cancelled:  { bg: '#fef2f2', text: '#dc2626', border: '#fecaca' },
-    failed:     { bg: '#fef2f2', text: '#dc2626', border: '#fecaca' },
+    pending:    { bg: '#fffbeb', text: '#a34a08', border: '#fde68a' },
+    cancelled:  { bg: '#fef2f2', text: '#c81e1e', border: '#fecaca' },
+    failed:     { bg: '#fef2f2', text: '#c81e1e', border: '#fecaca' },
   };
 
   const priorityBadges: Record<string, { bg: string; text: string }> = {
-    critical: { bg: '#fef2f2', text: '#dc2626' },
-    high:     { bg: '#fffbeb', text: '#d97706' },
+    critical: { bg: '#fef2f2', text: '#c81e1e' },
+    high:     { bg: '#fffbeb', text: '#a34a08' },
     standard: { bg: '#f1f5f9', text: '#475569' },
-    low:      { bg: '#f8fafc', text: '#64748b' },
+    low:      { bg: '#f8fafc', text: '#586374' },
   };
 
   return (
@@ -114,7 +114,7 @@ export const DashboardPage: React.FC = () => {
       <KPIGrid kpis={dashboard?.kpis ?? null} loading={loading} />
 
       {/* Charts / Distribution row */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-6)' }}>
         {/* Orders by status */}
         <div className="card" style={{ padding: 'var(--space-6)', marginBottom: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-4)' }}>
@@ -205,7 +205,7 @@ export const DashboardPage: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
+            <div style={{ textAlign: 'center', padding: '32px', color: '#586374' }}>
               <Inbox size={20} style={{ margin: '0 auto 6px' }} />
               <p style={{ margin: 0, fontSize: '12px' }}>No inventory telemetry available</p>
             </div>
@@ -217,7 +217,7 @@ export const DashboardPage: React.FC = () => {
       <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: 'var(--radius-lg)', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Package size={15} style={{ color: '#64748b' }} />
+            <Package size={15} style={{ color: '#586374' }} />
             <h3 style={{ fontSize: '13px', fontWeight: 600, color: '#0f172a', margin: 0, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Recent Commercial Orders
             </h3>
@@ -245,7 +245,7 @@ export const DashboardPage: React.FC = () => {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#64748b', textAlign: 'left', background: '#f8fafc' }}>
+                <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#586374', textAlign: 'left', background: '#f8fafc' }}>
                   <th style={{ padding: '12px 16px', fontWeight: 600 }}>ORDER REFERENCE</th>
                   <th style={{ padding: '12px 16px', fontWeight: 600 }}>CLIENT ACCOUNT</th>
                   <th style={{ padding: '12px 16px', fontWeight: 600 }}>STATUS</th>
@@ -302,7 +302,7 @@ export const DashboardPage: React.FC = () => {
                       <td style={{ padding: '14px 16px', fontWeight: 600, color: '#0f172a' }}>
                         {formatCurrency(order.total_amount)}
                       </td>
-                      <td style={{ padding: '14px 16px', color: '#64748b' }}>
+                      <td style={{ padding: '14px 16px', color: '#586374' }}>
                         {formatTimeAgo(order.created_at)}
                       </td>
                       <td style={{ padding: '14px 16px', textAlign: 'right' }}>
@@ -325,7 +325,7 @@ export const DashboardPage: React.FC = () => {
             </table>
           </div>
         ) : (
-          <div style={{ textAlign: 'center', padding: '32px', color: '#64748b' }}>
+          <div style={{ textAlign: 'center', padding: '32px', color: '#586374' }}>
             <Inbox size={20} style={{ margin: '0 auto 6px' }} />
             <p style={{ margin: 0, fontSize: '12px' }}>No orders in pipeline</p>
           </div>

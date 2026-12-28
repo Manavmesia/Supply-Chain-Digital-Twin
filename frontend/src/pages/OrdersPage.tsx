@@ -16,20 +16,21 @@ import {
 } from 'lucide-react';
 import { formatCurrency, CATALOG_PRODUCTS } from '../utils/formatters';
 import { OrderDecisionTrail } from '../components/orders/OrderDecisionTrail';
+import { useEscapeKey } from '../utils/a11y';
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  pending:    { label: 'Pending Approval', bg: '#fffbeb', text: '#d97706', border: '#fde68a' },
+  pending:    { label: 'Pending Approval', bg: '#fffbeb', text: '#a34a08', border: '#fde68a' },
   processing: { label: 'Processing', bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe' },
   in_transit: { label: 'In Transit', bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe' },
-  delivered:  { label: 'Delivered', bg: '#ecfdf5', text: '#059669', border: '#a7f3d0' },
-  cancelled:  { label: 'Cancelled', bg: '#fef2f2', text: '#dc2626', border: '#fecaca' },
+  delivered:  { label: 'Delivered', bg: '#ecfdf5', text: '#046c4e', border: '#a7f3d0' },
+  cancelled:  { label: 'Cancelled', bg: '#fef2f2', text: '#c81e1e', border: '#fecaca' },
 };
 
 const PRIORITY_BADGES: Record<string, { bg: string; text: string }> = {
-  critical: { bg: '#fef2f2', text: '#dc2626' },
-  high:     { bg: '#fffbeb', text: '#d97706' },
+  critical: { bg: '#fef2f2', text: '#c81e1e' },
+  high:     { bg: '#fffbeb', text: '#a34a08' },
   standard: { bg: '#f1f5f9', text: '#475569' },
-  low:      { bg: '#f8fafc', text: '#64748b' },
+  low:      { bg: '#f8fafc', text: '#586374' },
 };
 
 const BASELINE_CUSTOMERS = [
@@ -199,6 +200,9 @@ export const OrdersPage: React.FC = () => {
     return true;
   });
 
+  useEscapeKey(selectedOrder !== null, () => handleCloseDrawer());
+  useEscapeKey(showCreateModal, () => setShowCreateModal(false));
+
   return (
     <div className="page-container animate-fade-in">
       {/* Header */}
@@ -230,7 +234,7 @@ export const OrdersPage: React.FC = () => {
         <div className="stat-card">
           <div className="stat-label">TOTAL REVENUE</div>
           <div className="stat-value">
-            {formatCurrency(parseFloat(stats?.total_revenue || '176900'))}
+            {stats ? formatCurrency(parseFloat(stats.total_revenue)) : '—'}
           </div>
           <div className="stat-sub">Contracted order volume</div>
         </div>
@@ -245,7 +249,7 @@ export const OrdersPage: React.FC = () => {
 
         <div className="stat-card">
           <div className="stat-label">DELIVERED</div>
-          <div className="stat-value" style={{ color: '#059669' }}>
+          <div className="stat-value" style={{ color: '#046c4e' }}>
             {stats?.by_status?.delivered ?? 0}
           </div>
           <div className="stat-sub">Fulfilled customer deliveries</div>
@@ -253,7 +257,7 @@ export const OrdersPage: React.FC = () => {
 
         <div className="stat-card">
           <div className="stat-label">PROCESSING</div>
-          <div className="stat-value" style={{ color: '#d97706' }}>
+          <div className="stat-value" style={{ color: '#a34a08' }}>
             {((stats?.by_status?.pending || 0) + (stats?.by_status?.in_transit || 0))}
           </div>
           <div className="stat-sub">Active in pipeline</div>
@@ -403,7 +407,7 @@ export const OrdersPage: React.FC = () => {
                         <span>Audit</span>
                       </button>
                     ) : (
-                      <span style={{ color: '#94a3b8', fontSize: '11px', fontStyle: 'italic' }}>Direct</span>
+                      <span style={{ color: '#64748b', fontSize: '11px', fontStyle: 'italic' }}>Direct</span>
                     )}
                   </td>
                   <td style={{ padding: '14px 16px', textAlign: 'right' }}>
@@ -459,7 +463,7 @@ export const OrdersPage: React.FC = () => {
 
             {filteredOrders.length === 0 && (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                <td colSpan={7} style={{ textAlign: 'center', padding: '36px', color: '#586374' }}>
                   No commercial orders found matching filters.
                 </td>
               </tr>
@@ -499,13 +503,13 @@ export const OrdersPage: React.FC = () => {
                     {(STATUS_CONFIG[selectedOrder.status] || STATUS_CONFIG.pending).label}
                   </span>
                 </div>
-                <div style={{ fontSize: '12px', fontFamily: 'monospace', color: '#64748b', marginTop: '2px' }}>
+                <div style={{ fontSize: '12px', fontFamily: 'monospace', color: '#586374', marginTop: '2px' }}>
                   {selectedOrder.order_id}
                 </div>
               </div>
               <button
-                onClick={handleCloseDrawer}
-                style={{ background: 'transparent', border: 'none', color: '#64748b', cursor: 'pointer' }}
+                aria-label="Close" onClick={handleCloseDrawer}
+                style={{ background: 'transparent', border: 'none', color: '#586374', cursor: 'pointer' }}
               >
                 <X className="w-5 h-5" />
               </button>
@@ -522,7 +526,7 @@ export const OrdersPage: React.FC = () => {
                   padding: '6px 12px',
                   fontSize: '12px',
                   fontWeight: drawerTab === 'overview' ? 600 : 500,
-                  color: drawerTab === 'overview' ? '#2563eb' : '#64748b',
+                  color: drawerTab === 'overview' ? '#2563eb' : '#586374',
                   background: drawerTab === 'overview' ? '#eff6ff' : 'transparent',
                   border: drawerTab === 'overview' ? '1px solid #bfdbfe' : '1px solid transparent',
                   borderRadius: '6px',
@@ -542,7 +546,7 @@ export const OrdersPage: React.FC = () => {
                   padding: '6px 12px',
                   fontSize: '12px',
                   fontWeight: drawerTab === 'decision-trail' ? 600 : 500,
-                  color: drawerTab === 'decision-trail' ? '#2563eb' : '#64748b',
+                  color: drawerTab === 'decision-trail' ? '#2563eb' : '#586374',
                   background: drawerTab === 'decision-trail' ? '#eff6ff' : 'transparent',
                   border: drawerTab === 'decision-trail' ? '1px solid #bfdbfe' : '1px solid transparent',
                   borderRadius: '6px',
@@ -562,19 +566,19 @@ export const OrdersPage: React.FC = () => {
             {drawerTab === 'overview' ? (
               <div>
                 <div style={{ background: '#f8fafc', borderRadius: '8px', padding: '16px', marginBottom: '20px', border: '1px solid #e2e8f0' }}>
-                  <div style={{ fontSize: '11px', color: '#64748b', textTransform: 'uppercase', fontWeight: 600, marginBottom: '8px' }}>
+                  <div style={{ fontSize: '11px', color: '#586374', textTransform: 'uppercase', fontWeight: 600, marginBottom: '8px' }}>
                     Customer Account
                   </div>
                   <div style={{ fontSize: '15px', fontWeight: 600, color: '#0f172a' }}>
                     {selectedOrder.customer?.name || selectedOrder.customer_name || 'Enterprise Customer'}
                   </div>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
+                  <div style={{ fontSize: '12px', color: '#586374', marginTop: '2px' }}>
                     {selectedOrder.customer?.email || 'procurement@client.com'}
                   </div>
                 </div>
 
                 <div style={{ marginBottom: '20px' }}>
-                  <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600, textTransform: 'uppercase', marginBottom: '10px' }}>
+                  <div style={{ fontSize: '12px', color: '#586374', fontWeight: 600, textTransform: 'uppercase', marginBottom: '10px' }}>
                     Line Items ({selectedOrder.items?.length || 1})
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -595,15 +599,15 @@ export const OrdersPage: React.FC = () => {
                           <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '13px' }}>
                             {item.product_name || 'Industrial System Component'}
                           </div>
-                          <div style={{ fontSize: '11px', color: '#64748b' }}>
+                          <div style={{ fontSize: '11px', color: '#586374' }}>
                             {item.sku || 'SKU-001'} &bull; Qty: {item.quantity}
                           </div>
                         </div>
                         <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontWeight: 600, color: '#059669', fontSize: '13px' }}>
+                          <div style={{ fontWeight: 600, color: '#046c4e', fontSize: '13px' }}>
                             {formatCurrency(parseFloat(item.line_total || '0'))}
                           </div>
-                          <div style={{ fontSize: '11px', color: '#64748b' }}>
+                          <div style={{ fontSize: '11px', color: '#586374' }}>
                             @{formatCurrency(parseFloat(item.unit_price || '0'))}/unit
                           </div>
                         </div>
@@ -614,8 +618,8 @@ export const OrdersPage: React.FC = () => {
 
                 <div style={{ background: '#f8fafc', borderRadius: 'var(--radius-md)', padding: '16px', border: '1px solid #e2e8f0', marginBottom: '24px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ color: '#64748b', fontSize: '13px' }}>Total Commercial Value:</span>
-                    <span style={{ fontSize: '18px', fontWeight: 700, color: '#059669' }}>
+                    <span style={{ color: '#586374', fontSize: '13px' }}>Total Commercial Value:</span>
+                    <span style={{ fontSize: '18px', fontWeight: 700, color: '#046c4e' }}>
                       {formatCurrency(parseFloat(selectedOrder.total_amount))}
                     </span>
                   </div>
@@ -642,7 +646,7 @@ export const OrdersPage: React.FC = () => {
                     <ChevronRight className="w-4 h-4" />
                   </button>
                 ) : (
-                  <div style={{ textAlign: 'center', color: '#64748b', fontSize: '12px', padding: '12px' }}>
+                  <div style={{ textAlign: 'center', color: '#586374', fontSize: '12px', padding: '12px' }}>
                     No automated decision audit trail attached to this manual transaction.
                   </div>
                 )}
@@ -679,7 +683,7 @@ export const OrdersPage: React.FC = () => {
                     />
                   </div>
                 ) : (
-                  <div style={{ padding: '36px 16px', textAlign: 'center', color: '#64748b', fontSize: '13px' }}>
+                  <div style={{ padding: '36px 16px', textAlign: 'center', color: '#586374', fontSize: '13px' }}>
                     No multi-agent execution pipeline recorded for this direct order.
                   </div>
                 )}
@@ -704,8 +708,8 @@ export const OrdersPage: React.FC = () => {
             </h2>
             <form onSubmit={handleCreateOrderSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Customer Client</label>
-                <select
+                <label htmlFor="orders-field-1" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Customer Client</label>
+                <select id="orders-field-1"
                   value={formCustomerId}
                   onChange={(e) => setFormCustomerId(e.target.value)}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -719,8 +723,8 @@ export const OrdersPage: React.FC = () => {
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Priority Level</label>
-                <select
+                <label htmlFor="orders-field-2" style={{ display: 'block', fontSize: '12px', color: '#475569', marginBottom: '4px', fontWeight: 500 }}>Priority Level</label>
+                <select id="orders-field-2"
                   value={formPriority}
                   onChange={(e) => setFormPriority(e.target.value as 'low' | 'standard' | 'high' | 'critical')}
                   style={{ width: '100%', padding: '8px 12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: 'var(--radius-md)', color: '#0f172a', fontSize: '13px' }}
@@ -734,7 +738,7 @@ export const OrdersPage: React.FC = () => {
 
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <label style={{ fontSize: '12px', color: '#475569', fontWeight: 500 }}>Order Line Items</label>
+                  <label htmlFor="orders-field-3" style={{ fontSize: '12px', color: '#475569', fontWeight: 500 }}>Order Line Items</label>
                   <button
                     type="button"
                     onClick={handleAddItemRow}
@@ -747,8 +751,8 @@ export const OrdersPage: React.FC = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {orderItems.map((item, idx) => (
                     <div key={idx} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                      <select
-                        value={item.product_id}
+                      <select id="orders-field-3"
+                        aria-label="Product" value={item.product_id}
                         onChange={(e) => {
                           const newItems = [...orderItems];
                           newItems[idx].product_id = e.target.value;
@@ -765,7 +769,7 @@ export const OrdersPage: React.FC = () => {
                       <input
                         type="number"
                         min="1"
-                        value={item.quantity}
+                        aria-label="Quantity" value={item.quantity}
                         onChange={(e) => {
                           const newItems = [...orderItems];
                           newItems[idx].quantity = Math.max(1, parseInt(e.target.value) || 1);
@@ -776,8 +780,8 @@ export const OrdersPage: React.FC = () => {
                       {orderItems.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => handleRemoveItemRow(idx)}
-                          style={{ background: 'transparent', border: 'none', color: '#dc2626', cursor: 'pointer', padding: '4px' }}
+                          aria-label="Remove item" onClick={() => handleRemoveItemRow(idx)}
+                          style={{ background: 'transparent', border: 'none', color: '#c81e1e', cursor: 'pointer', padding: '4px' }}
                         >
                           <X className="w-4 h-4" />
                         </button>
@@ -789,7 +793,7 @@ export const OrdersPage: React.FC = () => {
 
               <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: 'var(--radius-md)', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: '12px', color: '#475569' }}>Calculated Total:</span>
-                <span style={{ fontSize: '16px', fontWeight: 700, color: '#059669' }}>
+                <span style={{ fontSize: '16px', fontWeight: 700, color: '#046c4e' }}>
                   {formatCurrency(calculateFormTotal())}
                 </span>
               </div>

@@ -56,7 +56,7 @@ from app.agents.operational.supplier import SupplierAgent
 from app.agents.operational.transportation import TransportationAgent
 from app.agents.operational.warehouse import WarehouseAgent
 from app.core.execution_config import get_agent_delay
-from app.graph.state import SupplyChainState, BlackboardEntry
+from app.graph.state import SupplyChainState
 
 
 # ---------------------------------------------------------------------------
@@ -81,7 +81,6 @@ def _make_node(
     """
     import asyncio
     import time
-    from datetime import datetime, timezone
 
     _SKIP_KEYS = {"messages"}
     _TRUNCATE_KEYS = {"event_history", "active_agents", "decisions", "errors"}

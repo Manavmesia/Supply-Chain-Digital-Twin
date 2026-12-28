@@ -170,7 +170,11 @@ async def _run_simulation(
     scenario: SimulationScenario,
 ) -> None:
     async with _SIMULATION_SEMAPHORE:
-        await _run_simulation_inner(simulation_id, scenario)
+        dry_run = persistence.DRY_RUN.set(True)
+        try:
+            await _run_simulation_inner(simulation_id, scenario)
+        finally:
+            persistence.DRY_RUN.reset(dry_run)
 
 
 async def _run_simulation_inner(

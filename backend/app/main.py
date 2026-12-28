@@ -11,6 +11,7 @@ Health endpoint returns real probe results for every dependency.
 from __future__ import annotations
 
 import logging
+import re
 import sys
 import uuid
 from contextlib import asynccontextmanager
@@ -65,6 +66,22 @@ logger = structlog.get_logger()
 
 # ── Dependency health probes ─────────────────────────────────────────────────
 
+_IS_PRODUCTION = settings.ENVIRONMENT.lower() == "production"
+# Any localhost port is convenient in development but must not be trusted in production.
+_LOCAL_ORIGIN_REGEX = None if _IS_PRODUCTION else r"^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$"
+
+
+def _probe_error(name: str, exc: Exception) -> str:
+    """Health is unauthenticated, so production responses carry no connection details."""
+    logger.warning("Dependency probe failed", dependency=name, error=str(exc))
+    return "error" if _IS_PRODUCTION else f"error: {exc}"
+
+
+def _origin_allowed(origin: str) -> bool:
+    return origin in settings.ALLOWED_ORIGINS or bool(
+        _LOCAL_ORIGIN_REGEX and re.fullmatch(_LOCAL_ORIGIN_REGEX, origin)
+    )
+
 async def _probe_db() -> str:
     """Return 'connected' or an error string."""
     try:
@@ -74,7 +91,7 @@ async def _probe_db() -> str:
             await conn.execute(text("SELECT 1"))
         return "connected"
     except Exception as exc:  # noqa: BLE001
-        return f"error: {exc}"
+        return _probe_error("db", exc)
 
 
 async def _probe_redis() -> str:
@@ -85,7 +102,7 @@ async def _probe_redis() -> str:
         await r.aclose()
         return "connected"
     except Exception as exc:  # noqa: BLE001
-        return f"error: {exc}"
+        return _probe_error("redis", exc)
 
 
 async def _probe_rabbitmq() -> str:
@@ -95,7 +112,20 @@ async def _probe_rabbitmq() -> str:
         await conn.close()
         return "connected"
     except Exception as exc:  # noqa: BLE001
-        return f"error: {exc}"
+        return _probe_error("rabbitmq", exc)
+
+
+async def _seed_demo_data() -> None:
+    try:
+        from app.core.database import AsyncSessionLocal
+        from scripts.seed_rich import seed_all
+
+        async with AsyncSessionLocal() as session:
+            added = await seed_all(session)
+            await session.commit()
+        logger.info("Demo data checked", rows_added=added)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Could not seed demo data", error=str(exc))
 
 
 # ── Lifespan ─────────────────────────────────────────────────────────────────
@@ -115,6 +145,10 @@ async def lifespan(app: FastAPI):
         redis=redis_status,
         rabbitmq=mq_status,
     )
+
+    # Development convenience: add the demo records the UI offers if they are missing
+    if db_status == "connected" and settings.ENVIRONMENT.lower() == "development":
+        await _seed_demo_data()
 
     # Initialize shared RabbitMQ publisher (with graceful offline fallback)
     try:
@@ -149,7 +183,7 @@ app = FastAPI(
 # CORS — strictly validate origins when credentials are enabled
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:[0-9]+)?$",
+    allow_origin_regex=_LOCAL_ORIGIN_REGEX,
     allow_origins=settings.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"],
@@ -173,12 +207,6 @@ async def security_headers_middleware(request: Request, call_next):
 async def global_exception_handler(request: Request, exc: Exception):
     error_id = str(uuid.uuid4())
     logger.error("Unhandled server error", path=request.url.path, error=str(exc), error_id=error_id, exc_info=True)
-    origin = request.headers.get("origin")
-    # Only echo origin if it matches local/trusted domains
-    allowed_origin = "*"
-    if origin and ("localhost" in origin or "127.0.0.1" in origin):
-        allowed_origin = origin
-
     if settings.ENVIRONMENT.lower() == "production":
         error_msg = f"An internal server error occurred. Reference ID: {error_id}"
     else:
@@ -187,9 +215,14 @@ async def global_exception_handler(request: Request, exc: Exception):
         if "postgresql" in error_msg.lower() or "password" in error_msg.lower():
             error_msg = "Database communication error"
 
-    headers = {"Access-Control-Allow-Origin": allowed_origin}
-    if allowed_origin != "*":
-        headers["Access-Control-Allow-Credentials"] = "true"
+    # This handler runs outside CORSMiddleware, so trusted origins need the headers here.
+    headers = {}
+    origin = request.headers.get("origin")
+    if origin and _origin_allowed(origin):
+        headers = {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+        }
 
     return JSONResponse(
         status_code=500,

@@ -30,7 +30,6 @@ from app.core.database import AsyncSessionLocal
 from app.core.execution_config import get_agent_delay, set_agent_delay
 from app.core.standby_session import create_standby_session, is_database_connected
 from app.events.dispatcher import dispatch_event
-from app.graph.state import SupplyChainState
 from app.graph.workflow import compile_workflow
 from app.schemas.order_request import (
     OrderWorkflowRequest,
@@ -690,6 +689,22 @@ async def approve_workflow(
         "rationale": notes,
         "timestamp": now_iso,
     }
+    # Agents load the latest blackboard entry over the state, so the approval must be
+    # recorded there too or the earlier escalation replaces it on resume.
+    blackboard = dict(state.get("blackboard") or {})
+    blackboard["executive_decision"] = [
+        {**entry, "status": "superseded"} for entry in blackboard.get("executive_decision") or []
+    ] + [{
+        "agent_id": "ADS-17",
+        "timestamp": now_iso,
+        "confidence": 1.0,
+        "rationale": notes,
+        "status": "accepted",
+        "data": state["executive_decision"],
+        "message_type": "COMMIT",
+        "topic": "executive_decision",
+    }]
+    state["blackboard"] = blackboard
     state["requires_human_approval"] = False
     state["workflow_status"] = "running"
     state["loop_count"] = 0

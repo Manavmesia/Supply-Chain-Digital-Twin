@@ -70,11 +70,11 @@
   --c-brand-border:  #bfdbfe;
 
   /* Semantic Status Colors (Curated fashion & enterprise indicators) */
-  --c-success:        #059669; /* Emerald 600 */
+  --c-success:        #046c4e; /* Emerald 600 */
   --c-success-bg:     #ecfdf5;
   --c-success-border: #a7f3d0;
 
-  --c-warning:        #d97706; /* Warm Amber 600 */
+  --c-warning:        #a34a08; /* Warm Amber 600 */
   --c-warning-bg:     #fffbeb;
   --c-warning-border: #fde68a;
 
@@ -89,13 +89,13 @@
   /* Sophisticated High-Contrast Slate Typography */
   --c-text-primary:   #09090b; /* Zinc 950 - deep obsidian black */
   --c-text-secondary: #52525b; /* Zinc 600 - refined readable body text */
-  --c-text-muted:     #71717a; /* Zinc 500 - meta captions & labels */
+  --c-text-muted:     #62626b; /* Zinc 500 - meta captions & labels */
   --c-text-disabled:  #a1a1aa;
 
   /* Architectural Agent Layers */
   --c-operational:  #2563eb;
   --c-business:     #475569;
-  --c-coordination: #64748b;
+  --c-coordination: #586374;
 
   /* ── 3. Spacing & Proportion Scales ───────────────────────── */
   --space-0-5: 0.125rem; /* 2px */
@@ -865,3 +865,68 @@ tbody td:first-child {
 
 .animate-fade-in { animation: fadeIn var(--t-normal) ease both; }
 .animate-scale-in { animation: scaleIn var(--t-fast) ease both; }
+
+/* ── Responsive layout ───────────────────────────────────────── */
+.layout:has(.sidebar.is-collapsed) .main-content {
+  margin-left: 68px;
+}
+
+.page-actions {
+  flex-wrap: wrap;
+}
+
+/* The expand button has to stay inside the 68px rail. */
+.sidebar.is-collapsed .sidebar-logo {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar.is-collapsed .sidebar-logo-icon {
+  display: none;
+}
+
+.split-inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.2fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.event-flow {
+  display: grid;
+  grid-template-columns: 1.2fr auto 1.5fr auto 1.5fr auto 1.2fr;
+  gap: 12px;
+  align-items: center;
+}
+
+@media (max-width: 1100px) {
+  .split-inspector,
+  .event-flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  header.topbar {
+    padding: var(--space-2) var(--space-3);
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* Pages lay out their rows with inline styles; let those rows wrap on phones. */
+  .page-container [style*="display: flex"]:not([style*="flex-direction: column"]),
+  .topbar-right {
+    flex-wrap: wrap;
+  }
+
+  .search-box,
+  .page-container select {
+    max-width: 100%;
+  }
+
+  .topbar-timestamp {
+    display: none;
+  }
+}

@@ -13,8 +13,6 @@ Responsibilities (from AIS-02 spec):
 
 from __future__ import annotations
 
-import uuid
-from decimal import Decimal
 from typing import Any
 
 import structlog
